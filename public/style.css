@@ -41,7 +41,7 @@ button { color: inherit; }
 .game-column { min-width: 0; }
 .game-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 400px; max-height: calc(100vh - 176px); overflow: hidden; background: #17232a; border: 1px solid #3a4650; box-shadow: 0 18px 60px #0006, 0 0 0 5px #0c131b; isolation: isolate; }
 #gameCanvas { display: block; width: 100%; height: 100%; outline: none; cursor: crosshair; }
-.scanlines { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: .12; background: repeating-linear-gradient(0deg, transparent 0, transparent 3px, #000 4px); mix-blend-mode: multiply; }
+.scanlines { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: .08; background: repeating-linear-gradient(0deg, transparent 0, transparent 3px, #000 4px); mix-blend-mode: multiply; }
 .hud { position: absolute; z-index: 4; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 22px; pointer-events: none; text-shadow: 0 2px 5px #000; }
 .hud-top { top: 0; background: linear-gradient(#070c14b8, transparent); }
 .hud-bottom { bottom: 0; align-items: flex-end; background: linear-gradient(transparent, #070c14d9); padding-top: 40px; }
