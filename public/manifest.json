@@ -1,20 +1,21 @@
 {
-  "name": "12rail - Zugverbindungen",
-  "short_name": "12rail",
-  "description": "Schnellste Zugverbindungen in Europa finden",
-  "start_url": "/",
+  "name": "City Heat 3D - Street Arcade",
+  "short_name": "City Heat 3D",
+  "description": "Ein Three.js-3D-Straßenspiel mit Liefermissionen, Verkehr und Polizei",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#1a1a2e",
-  "theme_color": "#7c3aed",
-  "orientation": "portrait",
+  "background_color": "#080d14",
+  "theme_color": "#0b111b",
+  "orientation": "any",
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%231a1a2e' width='100' height='100' rx='20'/><text x='50' y='65' font-size='50' text-anchor='middle'>🚂</text></svg>",
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%230b111b' width='100' height='100' rx='18'/><path fill='%23dff45b' d='M18 35h64v30H18z'/><path fill='%2369d9d0' d='M34 42h32v16H34z'/><circle cx='30' cy='70' r='8' fill='%23dff45b'/><circle cx='70' cy='70' r='8' fill='%23dff45b'/></svg>",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ],
-  "categories": ["travel", "transport"],
+  "categories": ["games", "entertainment"],
   "lang": "de"
 }

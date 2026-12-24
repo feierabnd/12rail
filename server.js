@@ -1,13 +1,16 @@
 const express = require('express');
 const axios = require('axios');
 const cors = require('cors');
+const path = require('path');
 const Cache = require('./cache');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
 
 app.use(cors());
 app.use(express.json());
+app.use('/vendor', express.static(path.join(__dirname, 'node_modules/three/build')));
 app.use(express.static('public'));
 
 // European station codes database
@@ -396,6 +399,6 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', memoryCache: memoryCache.size, uptime: process.uptime() });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`12rail running on http://localhost:${PORT}`);
+app.listen(PORT, HOST, () => {
+  console.log(`City Heat running on http://${HOST}:${PORT}`);
 });
