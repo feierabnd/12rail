@@ -1,4 +1,4 @@
-const CACHE_NAME = 'city-heat-v3';
+const CACHE_NAME = 'city-heat-v4';
 const BASE_URL = new URL('./', self.registration.scope);
 const STATIC_ASSETS = [
   '',
@@ -6,6 +6,9 @@ const STATIC_ASSETS = [
   'style.css',
   'game-core.js',
   'game.js',
+  'game3d.js',
+  'vendor/three.module.js',
+  'vendor/three.core.js',
   'manifest.json'
 ].map((path) => new URL(path, BASE_URL).toString());
 

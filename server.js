@@ -1,6 +1,7 @@
 const express = require('express');
 const axios = require('axios');
 const cors = require('cors');
+const path = require('path');
 const Cache = require('./cache');
 
 const app = express();
@@ -9,6 +10,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 
 app.use(cors());
 app.use(express.json());
+app.use('/vendor', express.static(path.join(__dirname, 'node_modules/three/build')));
 app.use(express.static('public'));
 
 // European station codes database
