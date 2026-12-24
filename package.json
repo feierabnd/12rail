@@ -1,15 +1,18 @@
 {
   "name": "12rail",
   "version": "1.0.0",
-  "description": "Find the fastest train connections in Europe",
+  "description": "City Heat - a retro top-down street arcade game",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node --check server.js && node --check public/game-core.js && node --check public/game.js && node --check public/sw.js",
+    "test": "node --test tests/game-core.test.js"
   },
   "keywords": [
-    "train",
-    "europe",
-    "travel"
+    "game",
+    "canvas",
+    "arcade",
+    "driving"
   ],
   "author": "",
   "license": "MIT",

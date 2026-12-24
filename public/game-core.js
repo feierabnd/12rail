@@ -1,0 +1,127 @@
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (root) root.CityHeatCore = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+
+  function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+  }
+
+  function lerp(from, to, amount) {
+    return from + (to - from) * amount;
+  }
+
+  function normalizeAngle(angle) {
+    let result = angle % TAU;
+    if (result > Math.PI) result -= TAU;
+    if (result <= -Math.PI) result += TAU;
+    return result;
+  }
+
+  function angleDifference(from, to) {
+    return normalizeAngle(to - from);
+  }
+
+  function distance(ax, ay, bx, by) {
+    return Math.hypot(ax - bx, ay - by);
+  }
+
+  function isOnRoad(x, y, roads) {
+    const half = roads.width / 2;
+    return roads.vertical.some((roadX) => Math.abs(x - roadX) <= half) ||
+      roads.horizontal.some((roadY) => Math.abs(y - roadY) <= half);
+  }
+
+  function circleIntersectsRect(x, y, radius, rect) {
+    const nearestX = clamp(x, rect.x, rect.x + rect.w);
+    const nearestY = clamp(y, rect.y, rect.y + rect.h);
+    return (x - nearestX) ** 2 + (y - nearestY) ** 2 < radius ** 2;
+  }
+
+  function resolveCircleRect(x, y, radius, rect) {
+    const nearestX = clamp(x, rect.x, rect.x + rect.w);
+    const nearestY = clamp(y, rect.y, rect.y + rect.h);
+    let dx = x - nearestX;
+    let dy = y - nearestY;
+    let length = Math.hypot(dx, dy);
+    if (length >= radius) return null;
+    if (length === 0) {
+      const left = Math.abs(x - rect.x);
+      const right = Math.abs(rect.x + rect.w - x);
+      const top = Math.abs(y - rect.y);
+      const bottom = Math.abs(rect.y + rect.h - y);
+      const smallest = Math.min(left, right, top, bottom);
+      if (smallest === left) return { x: rect.x - radius, y, nx: -1, ny: 0 };
+      if (smallest === right) return { x: rect.x + rect.w + radius, y, nx: 1, ny: 0 };
+      if (smallest === top) return { x, y: rect.y - radius, nx: 0, ny: -1 };
+      return { x, y: rect.y + rect.h + radius, nx: 0, ny: 1 };
+    }
+    return {
+      x: nearestX + (dx / length) * radius,
+      y: nearestY + (dy / length) * radius,
+      nx: dx / length,
+      ny: dy / length
+    };
+  }
+
+  function formatTime(seconds) {
+    const safe = Math.max(0, Math.ceil(seconds));
+    const minutes = Math.floor(safe / 60);
+    const remainder = safe % 60;
+    return `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
+  }
+
+  function seededRandom(seed) {
+    let value = seed >>> 0;
+    return function () {
+      value = (value * 1664525 + 1013904223) >>> 0;
+      return value / 4294967296;
+    };
+  }
+
+  function steppedCar(car, controls, dt, roads) {
+    const throttle = (controls.up ? 1 : 0) - (controls.down ? 1 : 0);
+    const steering = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
+    const onRoad = isOnRoad(car.x, car.y, roads);
+    const maxForward = onRoad ? 330 : 165;
+    const maxReverse = -115;
+    const acceleration = onRoad ? 250 : 145;
+    const drag = controls.handbrake ? 5.5 : (onRoad ? 1.25 : 3.4);
+    let speed = car.speed;
+    if (throttle > 0) speed += acceleration * dt;
+    else if (throttle < 0) speed -= acceleration * 0.8 * dt;
+    else speed -= Math.sign(speed) * Math.min(Math.abs(speed), 72 * dt);
+    speed -= speed * drag * dt;
+    speed = clamp(speed, maxReverse, maxForward);
+    if (Math.abs(speed) < 1.5 && throttle === 0) speed = 0;
+    const steeringStrength = clamp(Math.abs(speed) / 75, 0, 1) * (controls.handbrake ? 2.5 : 1.85);
+    const direction = speed >= 0 ? 1 : -1;
+    const angle = car.angle + steering * steeringStrength * direction * dt;
+    return {
+      x: car.x + Math.cos(angle) * speed * dt,
+      y: car.y + Math.sin(angle) * speed * dt,
+      angle: normalizeAngle(angle),
+      speed,
+      onRoad
+    };
+  }
+
+  return {
+    TAU,
+    clamp,
+    lerp,
+    normalizeAngle,
+    angleDifference,
+    distance,
+    isOnRoad,
+    circleIntersectsRect,
+    resolveCircleRect,
+    formatTime,
+    seededRandom,
+    steppedCar
+  };
+});
