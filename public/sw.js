@@ -1,12 +1,13 @@
-const CACHE_NAME = 'city-heat-v1';
+const CACHE_NAME = 'city-heat-v2';
+const BASE_URL = new URL('./', self.registration.scope);
 const STATIC_ASSETS = [
-  '/',
-  '/index.html',
-  '/style.css',
-  '/game-core.js',
-  '/game.js',
-  '/manifest.json'
-];
+  '',
+  'index.html',
+  'style.css',
+  'game-core.js',
+  'game.js',
+  'manifest.json'
+].map((path) => new URL(path, BASE_URL).toString());
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -36,6 +37,6 @@ self.addEventListener('fetch', (event) => {
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
       }
       return response;
-    }).catch(() => caches.match('/index.html')))
+    }).catch(() => caches.match(new URL('index.html', BASE_URL).toString())))
   );
 });
