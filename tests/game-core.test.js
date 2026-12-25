@@ -76,6 +76,15 @@ test('off-road driving limits speed and handbrake slows the car', () => {
   assert.ok(braking.speed < normal.speed);
 });
 
+test('police top speed stays three percent below the player limit', () => {
+  for (const onRoad of [true, false]) {
+    const playerLimit = core.maxForwardSpeed(onRoad);
+    const policeLimit = core.policeSpeedLimit(onRoad);
+    assert.ok(policeLimit < playerLimit);
+    assert.ok(Math.abs(policeLimit - playerLimit * 0.97) < 0.00001);
+  }
+});
+
 test('formatTime clamps negative values and pads seconds', () => {
   assert.equal(core.formatTime(90), '01:30');
   assert.equal(core.formatTime(9.2), '00:10');

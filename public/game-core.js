@@ -107,11 +107,19 @@
     };
   }
 
+  function maxForwardSpeed(onRoad) {
+    return onRoad ? 330 : 165;
+  }
+
+  function policeSpeedLimit(onRoad) {
+    return maxForwardSpeed(onRoad) * 0.97;
+  }
+
   function steppedCar(car, controls, dt, roads) {
     const throttle = (controls.up ? 1 : 0) - (controls.down ? 1 : 0);
     const steering = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
     const onRoad = isOnRoad(car.x, car.y, roads);
-    const maxForward = onRoad ? 330 : 165;
+    const maxForward = maxForwardSpeed(onRoad);
     const maxReverse = -115;
     const acceleration = onRoad ? 250 : 145;
     const drag = controls.handbrake ? 5.5 : (onRoad ? 1.25 : 3.4);
@@ -147,6 +155,8 @@
     resolveCirclePair,
     formatTime,
     seededRandom,
+    maxForwardSpeed,
+    policeSpeedLimit,
     steppedCar
   };
 });
