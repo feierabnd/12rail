@@ -1,7 +1,7 @@
 {
-  "name": "City Heat 3D - Street Arcade",
-  "short_name": "City Heat 3D",
-  "description": "Ein Three.js-3D-Straßenspiel mit Liefermissionen, Verkehr und Polizei",
+  "name": "City Heat - Top-Down Street Arcade",
+  "short_name": "City Heat",
+  "description": "Ein Top-Down-2D-Straßenspiel im GTA-2-Stil mit Liefermissionen, Verkehr und Polizei",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
