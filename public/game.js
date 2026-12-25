@@ -55,7 +55,12 @@
   const VEHICLE_SPRITE_SCALE = 4;
   let rainDrops = [];
   let weatherTime = 0;
-  let shake = 0;
+  const feedback = core.createFeedback();
+  const FEEDBACK_TIERS = {
+    small: { trauma: 0.15, hitStop: 0 },
+    medium: { trauma: 0.35, hitStop: 0.05 },
+    large: { trauma: 0.85, hitStop: 0.12 }
+  };
   const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let traffic = [];
   let pedestrians = [];
@@ -240,7 +245,7 @@
     police = [];
     particles = [];
     skidMarks = [];
-    shake = 0;
+    feedback.reset();
     missionIndex = 0;
     missionPhase = 'pickup';
     missionTime = MISSIONS[0].time;
@@ -287,6 +292,7 @@
   function endGame(won) {
     if (state === 'won' || state === 'gameover') return;
     state = won ? 'won' : 'gameover';
+    if (!won) triggerFeedback('large');
     clearControls();
     if (won) saveBestTime();
     ui.endEyebrow.textContent = won ? 'SCHICHT / ABGESCHLOSSEN' : 'FAHRZEUG / AUSSER BETRIEB';
@@ -320,6 +326,7 @@
     if (missionPhase === 'pickup') {
       missionPhase = 'dropoff';
       score += 150;
+      triggerFeedback('medium', { hitStop: false });
       playBlip(660, 0.12);
       showToast(`PAKET AN BOARD // NEUES ZIEL: ${currentMission().dropoff.label}`);
     } else {
@@ -334,6 +341,7 @@
     cash += finished.reward;
     score += finished.reward + timeBonus;
     jobsCompleted += 1;
+    triggerFeedback('medium', { hitStop: false });
     playBlip(880, 0.18);
     if (jobsCompleted >= MISSIONS.length) {
       endGame(true);
@@ -380,10 +388,16 @@
     playBlip(110, 0.15);
   }
 
+  function triggerFeedback(tier, options = {}) {
+    const bundle = FEEDBACK_TIERS[tier];
+    if (!bundle) return;
+    feedback.addTrauma(bundle.trauma);
+    if (bundle.hitStop > 0 && options.hitStop !== false) feedback.hitStop(bundle.hitStop);
+  }
+
   function damagePlayer(amount) {
     if (state !== 'playing') return;
     health = Math.max(0, health - amount);
-    shake = Math.max(shake, 6);
     if (health <= 0) endGame(false);
   }
 
@@ -419,9 +433,12 @@
     const hit = resolveBuildingCollisions(car);
     if (hit) {
       if (Math.abs(car.speed) > 115) {
+        triggerFeedback('medium');
         damagePlayer(5);
         spawnParticles(car.x, car.y, '#ffcf70', 8);
         registerIncident('CRASH', 1);
+      } else if (Math.abs(car.speed) > 60) {
+        triggerFeedback('small');
       }
       car.speed *= -0.18;
     }
@@ -441,6 +458,7 @@
         person.active = false;
         person.respawn = 4;
         car.speed *= 0.72;
+        triggerFeedback('medium', { hitStop: false });
         registerIncident('VORSICHT, FUSSGÄNGER', 1);
       }
     }
@@ -453,6 +471,7 @@
       vehicle.speed *= 0.72;
       resolveBuildingCollisions(car);
       if (incidentCooldown <= 0) {
+        triggerFeedback('medium');
         damagePlayer(7);
         spawnParticles(car.x, car.y, '#ff6445', 10);
         registerIncident('VERKEHRSUNFALL', 1);
@@ -615,6 +634,7 @@
       officer.speed *= -0.22;
       if (officer.cooldown <= 0 && impact > 18) {
         officer.cooldown = 0.9;
+        triggerFeedback(impact > 140 ? 'large' : 'medium');
         damagePlayer(Math.round(core.clamp(4 + impact * 0.025, 4, 12)));
         spawnParticles(car.x, car.y, '#6ba8ff', 9);
         registerIncident('POLIZEIKONTAKT', 1);
@@ -705,7 +725,6 @@
 
   function updateWeather(dt) {
     weatherTime += dt;
-    shake = Math.max(0, shake - dt * 20);
     rainDrops.forEach((drop) => {
       drop.y += drop.speed * dt;
       drop.x += drop.drift * dt;
@@ -1821,8 +1840,9 @@
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.clearRect(0, 0, view.w, view.h);
     ctx.save();
-    if (shake > 0 && !reducedMotion) {
-      ctx.translate(Math.sin(weatherTime * 91) * shake, Math.cos(weatherTime * 73) * shake * 0.6);
+    if (feedback.trauma > 0 && !reducedMotion) {
+      const offset = core.shakeOffset(feedback.trauma, weatherTime, 22);
+      ctx.translate(offset.x, offset.y);
     }
     drawWorld();
     drawNeonGlow();
@@ -2075,7 +2095,8 @@
   function frame(now) {
     const dt = Math.min(0.034, Math.max(0, (now - lastFrame) / 1000));
     lastFrame = now;
-    if (state === 'playing') update(dt);
+    feedback.update(now / 1000);
+    if (state === 'playing') update(dt * feedback.timeScale);
     else {
       updateCamera(dt);
       updateParticles(dt);
