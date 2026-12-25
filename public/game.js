@@ -49,6 +49,9 @@
   const camera = { x: 660, y: 840 };
   let city;
   let cityLayer;
+  const vehicleSprites = new Map();
+  const VEHICLE_SPRITE_BOUNDS = { x: -35, y: -24, w: 70, h: 48 };
+  const VEHICLE_SPRITE_SCALE = 4;
   let rainDrops = [];
   let weatherTime = 0;
   let shake = 0;
@@ -880,86 +883,266 @@
   }
 
   function drawBuilding(building, context) {
+    const seed = Number.parseInt(building.code.slice(1), 10) || 1;
+    const rng = core.seededRandom(7319 + seed * 97);
+    const x = building.x;
+    const y = building.y;
+    const w = building.w;
+    const h = building.h;
     context.save();
-    context.fillStyle = '#050b10aa';
-    context.fillRect(building.x + 13, building.y + 14, building.w, building.h);
-    context.fillStyle = '#0b131888';
-    context.fillRect(building.x + 6, building.y + 7, building.w, building.h);
-    context.fillStyle = shiftColor(building.color, -24);
-    context.fillRect(building.x - 4, building.y - 4, building.w + 8, building.h + 8);
-    const roofGradient = context.createLinearGradient(building.x, building.y, building.x + building.w, building.y + building.h);
-    roofGradient.addColorStop(0, shiftColor(building.roof, 20));
-    roofGradient.addColorStop(0.55, building.roof);
-    roofGradient.addColorStop(1, shiftColor(building.roof, -22));
+    context.shadowColor = 'rgba(1, 6, 9, 0.68)';
+    context.shadowBlur = 17;
+    context.shadowOffsetX = 9;
+    context.shadowOffsetY = 11;
+    context.fillStyle = '#10191c';
+    context.fillRect(x - 3, y - 3, w + 6, h + 6);
+    context.shadowBlur = 0;
+    context.shadowOffsetX = 0;
+    context.shadowOffsetY = 0;
+    const wall = context.createLinearGradient(x, y, x + w, y + h);
+    wall.addColorStop(0, shiftColor(building.color, 24));
+    wall.addColorStop(0.45, building.color);
+    wall.addColorStop(1, shiftColor(building.color, -30));
+    context.fillStyle = wall;
+    context.fillRect(x - 4, y - 4, w + 8, h + 8);
+    context.fillStyle = shiftColor(building.roof, -42);
+    context.fillRect(x + 1, y + 1, w - 2, h - 2);
+    const inset = Math.max(5, Math.min(8, Math.min(w, h) * 0.09));
+    const roof = { x: x + inset, y: y + inset, w: w - inset * 2, h: h - inset * 2 };
+    context.save();
+    context.beginPath();
+    context.rect(roof.x, roof.y, roof.w, roof.h);
+    context.clip();
+    const roofGradient = context.createLinearGradient(roof.x, roof.y, roof.x + roof.w, roof.y + roof.h);
+    roofGradient.addColorStop(0, shiftColor(building.roof, 30));
+    roofGradient.addColorStop(0.42, building.roof);
+    roofGradient.addColorStop(1, shiftColor(building.roof, -30));
     context.fillStyle = roofGradient;
-    context.fillRect(building.x + 4, building.y + 4, building.w - 8, building.h - 8);
-    context.strokeStyle = '#8a969055';
-    context.lineWidth = 1;
-    context.strokeRect(building.x + 5.5, building.y + 5.5, building.w - 11, building.h - 11);
-    context.strokeStyle = '#1d2a31';
-    context.strokeRect(building.x + 10.5, building.y + 10.5, building.w - 21, building.h - 21);
-    if (building.variant === 0 && building.w > 58 && building.h > 55) {
-      const unitW = Math.min(29, building.w * 0.24);
-      const unitH = Math.min(21, building.h * 0.2);
-      const x = building.x + building.w * 0.6;
-      const y = building.y + building.h * 0.24;
-      context.fillStyle = '#26363d';
-      context.fillRect(x + 3, y + 4, unitW, unitH);
-      context.fillStyle = '#65747a';
-      context.fillRect(x, y, unitW, unitH);
-      context.strokeStyle = '#a1aaa5';
-      context.strokeRect(x, y, unitW, unitH);
-      context.beginPath(); context.arc(x + unitW / 2, y + unitH / 2, Math.min(unitW, unitH) * 0.28, 0, core.TAU); context.stroke();
-      context.beginPath(); context.moveTo(x + unitW / 2, y + 3); context.lineTo(x + unitW / 2, y + unitH - 3); context.stroke();
-    } else if (building.variant === 1 && building.w > 72 && building.h > 62) {
-      context.fillStyle = '#183c50';
-      context.strokeStyle = '#5f8b9c';
+    context.fillRect(roof.x, roof.y, roof.w, roof.h);
+    if (building.variant === 1) {
+      context.lineWidth = 0.7;
+      for (let seamX = roof.x + 7; seamX < roof.x + roof.w; seamX += 8) {
+        context.strokeStyle = 'rgba(225, 235, 232, 0.13)';
+        context.beginPath(); context.moveTo(seamX, roof.y); context.lineTo(seamX, roof.y + roof.h); context.stroke();
+        context.strokeStyle = 'rgba(4, 12, 16, 0.2)';
+        context.beginPath(); context.moveTo(seamX + 1, roof.y); context.lineTo(seamX + 1, roof.y + roof.h); context.stroke();
+      }
+    } else if (building.variant === 2) {
+      context.lineWidth = 0.6;
+      for (let tileY = roof.y + 5; tileY < roof.y + roof.h; tileY += 6) {
+        context.strokeStyle = 'rgba(5, 12, 15, 0.24)';
+        context.beginPath(); context.moveTo(roof.x, tileY); context.lineTo(roof.x + roof.w, tileY); context.stroke();
+        context.strokeStyle = 'rgba(225, 230, 218, 0.08)';
+        context.beginPath(); context.moveTo(roof.x, tileY + 1); context.lineTo(roof.x + roof.w, tileY + 1); context.stroke();
+      }
+    } else {
+      context.strokeStyle = 'rgba(9, 18, 20, 0.2)';
+      context.lineWidth = 1;
+      for (let jointX = roof.x + 31; jointX < roof.x + roof.w; jointX += 34) {
+        context.beginPath(); context.moveTo(jointX, roof.y); context.lineTo(jointX, roof.y + roof.h); context.stroke();
+      }
+      for (let jointY = roof.y + 29; jointY < roof.y + roof.h; jointY += 32) {
+        context.beginPath(); context.moveTo(roof.x, jointY); context.lineTo(roof.x + roof.w, jointY); context.stroke();
+      }
+    }
+    const flecks = Math.floor(core.clamp(roof.w * roof.h * 0.3, 70, 380));
+    for (let i = 0; i < flecks; i += 1) {
+      const light = rng() > 0.48;
+      context.fillStyle = light ? 'rgba(235, 240, 226, 0.075)' : 'rgba(2, 9, 12, 0.11)';
+      context.fillRect(roof.x + rng() * roof.w, roof.y + rng() * roof.h, 0.5 + rng() * 1.8, 0.4 + rng() * 1.3);
+    }
+    for (let i = 0; i < 6; i += 1) {
+      const stainX = roof.x + rng() * roof.w;
+      const stainY = roof.y + rng() * roof.h;
+      const radius = 7 + rng() * Math.min(24, roof.w * 0.25);
+      const stain = context.createRadialGradient(stainX, stainY, 1, stainX, stainY, radius);
+      stain.addColorStop(0, 'rgba(8, 19, 18, 0.16)');
+      stain.addColorStop(1, 'rgba(8, 19, 18, 0)');
+      context.fillStyle = stain;
+      context.beginPath(); context.arc(stainX, stainY, radius, 0, core.TAU); context.fill();
+    }
+    context.restore();
+    context.fillStyle = 'rgba(235, 241, 229, 0.16)';
+    context.fillRect(x + 3, y + 3, w - 6, 2);
+    context.fillRect(x + 3, y + 3, 2, h - 6);
+    context.fillStyle = 'rgba(0, 5, 9, 0.34)';
+    context.fillRect(x + 3, y + h - 5, w - 6, 2);
+    context.fillRect(x + w - 5, y + 3, 2, h - 6);
+    context.strokeStyle = 'rgba(3, 10, 13, 0.62)';
+    context.lineWidth = 1.4;
+    context.strokeRect(roof.x - 0.5, roof.y - 0.5, roof.w + 1, roof.h + 1);
+    context.strokeStyle = 'rgba(210, 221, 213, 0.18)';
+    context.lineWidth = 0.7;
+    context.strokeRect(x + 4.5, y + 4.5, w - 9, h - 9);
+    if (building.variant === 0 && w > 58 && h > 55) {
+      drawRoofUnit(context, x + w * 0.58, y + h * 0.2, Math.min(30, w * 0.25), Math.min(22, h * 0.22));
+      drawRoofUnit(context, x + w * 0.19, y + h * 0.62, Math.min(18, w * 0.17), Math.min(14, h * 0.16));
+    } else if (building.variant === 1 && w > 72 && h > 62) {
       for (let row = 0; row < 2; row += 1) {
         for (let col = 0; col < 3; col += 1) {
-          const x = building.x + 17 + col * 18;
-          const y = building.y + 18 + row * 15;
-          if (x + 14 < building.x + building.w - 10 && y + 11 < building.y + building.h - 10) {
-            context.fillRect(x, y, 14, 11);
-            context.strokeRect(x, y, 14, 11);
+          const skylightX = x + 16 + col * 20;
+          const skylightY = y + 17 + row * 18;
+          if (skylightX + 15 < x + w - 10 && skylightY + 12 < y + h - 10) {
+            drawSkylight(context, skylightX, skylightY, 15, 12);
           }
         }
       }
-    } else if (building.variant === 2) {
-      context.fillStyle = '#7db1b455';
-      context.fillRect(building.x + 16, building.y + 16, Math.max(12, building.w * 0.28), 8);
-      context.fillStyle = '#1d2c32';
-      for (let x = building.x + 18; x < building.x + building.w - 15; x += 22) {
-        context.beginPath(); context.arc(x, building.y + building.h * 0.62, 4, 0, core.TAU); context.fill();
+    } else if (building.variant === 2 && w > 62 && h > 54) {
+      drawSolarPanel(context, x + w * 0.16, y + h * 0.18, Math.min(34, w * 0.34), Math.min(24, h * 0.3));
+      drawSolarPanel(context, x + w * 0.55, y + h * 0.18, Math.min(34, w * 0.34), Math.min(24, h * 0.3));
+      drawRoofUnit(context, x + w * 0.62, y + h * 0.65, Math.min(20, w * 0.2), Math.min(15, h * 0.18));
+    } else if (w > 65 && h > 60) {
+      const garden = context.createLinearGradient(x + 14, y + 14, x + w * 0.5, y + h * 0.45);
+      garden.addColorStop(0, '#49633d');
+      garden.addColorStop(1, '#1d3b2c');
+      context.fillStyle = garden;
+      context.fillRect(x + 14, y + 14, w * 0.36, h * 0.28);
+      for (let i = 0; i < 7; i += 1) {
+        const shrubX = x + 19 + (i % 4) * 10 + rng() * 3;
+        const shrubY = y + 20 + Math.floor(i / 4) * 10 + rng() * 3;
+        const shrub = context.createRadialGradient(shrubX - 1, shrubY - 1, 0.5, shrubX, shrubY, 5);
+        shrub.addColorStop(0, '#789060');
+        shrub.addColorStop(0.45, '#45683f');
+        shrub.addColorStop(1, '#1d3828');
+        context.fillStyle = shrub;
+        context.beginPath(); context.arc(shrubX, shrubY, 4 + rng() * 1.5, 0, core.TAU); context.fill();
       }
-    } else if (building.w > 65 && building.h > 60) {
-      context.fillStyle = '#315c3d';
-      context.fillRect(building.x + 15, building.y + 15, building.w * 0.35, building.h * 0.25);
-      context.fillStyle = '#5f7d4d';
-      for (let i = 0; i < 5; i += 1) {
-        context.beginPath();
-        context.arc(building.x + 20 + i * 9, building.y + 21 + (i % 2) * 7, 4, 0, core.TAU);
-        context.fill();
-      }
+      drawSkylight(context, x + w * 0.62, y + h * 0.2, Math.min(22, w * 0.2), Math.min(15, h * 0.17));
+    } else {
+      context.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      context.fillRect(x + w * 0.6 + 2, y + h * 0.22 + 3, Math.max(7, w * 0.2), Math.max(6, h * 0.17));
+      const hatch = context.createLinearGradient(x + w * 0.6, y + h * 0.22, x + w * 0.8, y + h * 0.39);
+      hatch.addColorStop(0, '#89918b');
+      hatch.addColorStop(1, '#3d4a4c');
+      context.fillStyle = hatch;
+      context.fillRect(x + w * 0.6, y + h * 0.22, Math.max(7, w * 0.2), Math.max(6, h * 0.17));
+      context.strokeStyle = '#c2c9bd55';
+      context.strokeRect(x + w * 0.6, y + h * 0.22, Math.max(7, w * 0.2), Math.max(6, h * 0.17));
     }
+    context.strokeStyle = '#182629';
+    context.lineWidth = 2;
+    context.beginPath(); context.moveTo(x + 11, y + h - 10); context.lineTo(x + w - 11, y + h - 10); context.stroke();
+    context.strokeStyle = 'rgba(205, 216, 207, 0.22)';
+    context.lineWidth = 0.6;
+    context.beginPath(); context.moveTo(x + 11, y + h - 11); context.lineTo(x + w - 11, y + h - 11); context.stroke();
     if (building.lit) {
-      context.shadowBlur = 5;
+      context.shadowBlur = 7;
       context.shadowColor = '#e8d68a';
       context.fillStyle = '#f2d98d';
-      for (let x = building.x + 13; x < building.x + building.w - 8; x += 21) {
-        context.fillRect(x, building.y + building.h - 5, 9, 2);
+      for (let windowX = x + 13; windowX < x + w - 8; windowX += 21) {
+        context.fillRect(windowX, y + h - 4, 9, 1.5);
       }
       context.shadowColor = '#69d9d0';
       context.fillStyle = '#8bd8d2';
-      for (let y = building.y + 13; y < building.y + building.h - 8; y += 23) {
-        context.fillRect(building.x + building.w - 5, y, 2, 8);
+      for (let windowY = y + 13; windowY < y + h - 8; windowY += 23) {
+        context.fillRect(x + w - 4, windowY, 1.5, 8);
       }
+      context.shadowBlur = 0;
     }
-    context.shadowBlur = 0;
-    context.globalAlpha = 0.42;
+    context.fillStyle = 'rgba(5, 12, 15, 0.72)';
+    context.fillRect(x + 9, y + h - 18, 25, 9);
+    context.globalAlpha = 0.62;
     context.fillStyle = '#d5ddd4';
-    context.font = '7px Courier New';
+    context.font = '6px Courier New';
     context.textAlign = 'left';
-    context.fillText(building.code, building.x + 12, building.y + building.h - 13);
+    context.textBaseline = 'middle';
+    context.fillText(building.code, x + 12, y + h - 13);
+    context.restore();
+  }
+
+  function drawRoofUnit(context, x, y, w, h) {
+    context.save();
+    context.fillStyle = 'rgba(0, 5, 8, 0.38)';
+    context.fillRect(x + 3, y + 4, w, h);
+    const metal = context.createLinearGradient(x, y, x + w, y + h);
+    metal.addColorStop(0, '#b5c0bf');
+    metal.addColorStop(0.28, '#75858a');
+    metal.addColorStop(0.7, '#485a60');
+    metal.addColorStop(1, '#26383e');
+    context.fillStyle = metal;
+    roundedRect(context, x, y, w, h, 2);
+    context.fill();
+    context.strokeStyle = 'rgba(222, 231, 225, 0.42)';
+    context.lineWidth = 0.8;
+    context.stroke();
+    const centerX = x + w / 2;
+    const centerY = y + h / 2;
+    const radius = Math.min(w, h) * 0.34;
+    const fan = context.createRadialGradient(centerX - 2, centerY - 2, 1, centerX, centerY, radius);
+    fan.addColorStop(0, '#9aa8a8');
+    fan.addColorStop(0.45, '#35494f');
+    fan.addColorStop(1, '#111f25');
+    context.fillStyle = fan;
+    context.beginPath(); context.arc(centerX, centerY, radius, 0, core.TAU); context.fill();
+    for (let blade = 0; blade < 6; blade += 1) {
+      context.save();
+      context.translate(centerX, centerY);
+      context.rotate(blade * core.TAU / 6);
+      context.fillStyle = 'rgba(170, 185, 183, 0.42)';
+      context.beginPath();
+      context.moveTo(0, 0);
+      context.quadraticCurveTo(radius * 0.85, -radius * 0.2, radius * 0.75, -radius * 0.55);
+      context.quadraticCurveTo(radius * 0.25, -radius * 0.35, 0, 0);
+      context.fill();
+      context.restore();
+    }
+    context.fillStyle = '#b8c2bd';
+    context.beginPath(); context.arc(centerX, centerY, Math.max(1.2, radius * 0.16), 0, core.TAU); context.fill();
+    context.strokeStyle = 'rgba(5, 14, 18, 0.55)';
+    context.lineWidth = 0.7;
+    context.beginPath(); context.arc(centerX, centerY, radius, 0, core.TAU); context.stroke();
+    context.restore();
+  }
+
+  function drawSkylight(context, x, y, w, h) {
+    context.save();
+    context.fillStyle = 'rgba(0, 5, 9, 0.38)';
+    context.fillRect(x + 2, y + 3, w, h);
+    context.fillStyle = '#26383e';
+    context.fillRect(x - 1, y - 1, w + 2, h + 2);
+    const glass = context.createLinearGradient(x, y, x + w, y + h);
+    glass.addColorStop(0, '#a5c4c7');
+    glass.addColorStop(0.28, '#476f7d');
+    glass.addColorStop(0.55, '#183b4c');
+    glass.addColorStop(1, '#0c2533');
+    context.fillStyle = glass;
+    context.fillRect(x, y, w, h);
+    context.fillStyle = 'rgba(224, 244, 238, 0.24)';
+    context.beginPath();
+    context.moveTo(x + 2, y + 1);
+    context.lineTo(x + w * 0.42, y + 1);
+    context.lineTo(x + w * 0.7, y + h - 1);
+    context.lineTo(x + w * 0.35, y + h - 1);
+    context.closePath(); context.fill();
+    context.strokeStyle = 'rgba(211, 228, 222, 0.5)';
+    context.lineWidth = 0.7;
+    context.strokeRect(x, y, w, h);
+    context.restore();
+  }
+
+  function drawSolarPanel(context, x, y, w, h) {
+    context.save();
+    context.fillStyle = 'rgba(0, 5, 9, 0.35)';
+    context.fillRect(x + 3, y + 4, w, h);
+    const panel = context.createLinearGradient(x, y, x + w, y + h);
+    panel.addColorStop(0, '#35566d');
+    panel.addColorStop(0.45, '#102c44');
+    panel.addColorStop(1, '#071a2c');
+    context.fillStyle = panel;
+    context.fillRect(x, y, w, h);
+    context.strokeStyle = '#8a9da2';
+    context.lineWidth = 1;
+    context.strokeRect(x, y, w, h);
+    context.strokeStyle = 'rgba(145, 180, 198, 0.38)';
+    context.lineWidth = 0.55;
+    for (let col = 1; col < 4; col += 1) {
+      context.beginPath(); context.moveTo(x + w * col / 4, y); context.lineTo(x + w * col / 4, y + h); context.stroke();
+    }
+    for (let row = 1; row < 3; row += 1) {
+      context.beginPath(); context.moveTo(x, y + h * row / 3); context.lineTo(x + w, y + h * row / 3); context.stroke();
+    }
+    context.fillStyle = 'rgba(195, 225, 235, 0.12)';
+    context.beginPath(); context.moveTo(x + 2, y + 2); context.lineTo(x + w * 0.55, y + 2); context.lineTo(x + w * 0.25, y + h - 2); context.lineTo(x + 2, y + h - 2); context.closePath(); context.fill();
     context.restore();
   }
 
@@ -1091,16 +1274,16 @@
     ctx.translate(point.x, point.y);
     ctx.rotate(vehicle.angle);
     ctx.globalCompositeOperation = 'lighter';
-    const beam = ctx.createLinearGradient(18, 0, length, 0);
+    const beam = ctx.createLinearGradient(24, 0, length, 0);
     beam.addColorStop(0, player ? '#fff2b538' : '#fff2b524');
     beam.addColorStop(0.45, player ? '#fff2b512' : '#fff2b50b');
     beam.addColorStop(1, '#fff2b500');
     ctx.fillStyle = beam;
     ctx.beginPath();
-    ctx.moveTo(17, -8);
+    ctx.moveTo(24, -8);
     ctx.lineTo(length, -44);
     ctx.lineTo(length, 44);
-    ctx.lineTo(17, 8);
+    ctx.lineTo(24, 8);
     ctx.closePath();
     ctx.fill();
     if (vehicle.police) {
@@ -1114,91 +1297,320 @@
     ctx.restore();
   }
 
+  function vehicleBodyPath(context) {
+    context.beginPath();
+    context.moveTo(-25, -6);
+    context.quadraticCurveTo(-24, -10, -19, -11);
+    context.lineTo(15, -11);
+    context.quadraticCurveTo(23, -10, 26, -5);
+    context.lineTo(26, 5);
+    context.quadraticCurveTo(23, 10, 15, 11);
+    context.lineTo(-19, 11);
+    context.quadraticCurveTo(-24, 10, -25, 6);
+    context.closePath();
+  }
+
+  function vehicleSpriteKey(vehicle, player) {
+    return `${vehicle.color}/${player ? 'player' : 'traffic'}/${vehicle.police ? 'police' : 'civil'}`;
+  }
+
+  function createVehicleSprite(vehicle, player, key) {
+    const sprite = document.createElement('canvas');
+    sprite.width = VEHICLE_SPRITE_BOUNDS.w * VEHICLE_SPRITE_SCALE;
+    sprite.height = VEHICLE_SPRITE_BOUNDS.h * VEHICLE_SPRITE_SCALE;
+    const context = sprite.getContext('2d');
+    context.scale(VEHICLE_SPRITE_SCALE, VEHICLE_SPRITE_SCALE);
+    context.translate(-VEHICLE_SPRITE_BOUNDS.x, -VEHICLE_SPRITE_BOUNDS.y);
+    const seed = Array.from(key).reduce((value, character) => (value * 31 + character.charCodeAt(0)) >>> 0, 1997);
+    const rng = core.seededRandom(seed);
+    context.save();
+    context.translate(2.5, 3.5);
+    context.shadowColor = 'rgba(0, 4, 8, 0.72)';
+    context.shadowBlur = 5;
+    vehicleBodyPath(context);
+    context.fillStyle = '#02070b';
+    context.fill();
+    context.restore();
+    [-15, 14].forEach((wheelX) => {
+      [-1, 1].forEach((side) => {
+        const wheelY = side * 11.2;
+        const rubber = context.createLinearGradient(0, wheelY - 3, 0, wheelY + 3);
+        rubber.addColorStop(0, '#303638');
+        rubber.addColorStop(0.35, '#090d0f');
+        rubber.addColorStop(1, '#020405');
+        context.fillStyle = rubber;
+        roundedRect(context, wheelX - 6, wheelY - 3, 12, 6, 2);
+        context.fill();
+        context.strokeStyle = '#020405';
+        context.lineWidth = 0.7;
+        context.stroke();
+        const rim = context.createLinearGradient(wheelX - 3, wheelY - 2, wheelX + 3, wheelY + 2);
+        rim.addColorStop(0, '#e0e5df');
+        rim.addColorStop(0.35, '#77858a');
+        rim.addColorStop(0.7, '#c3cdca');
+        rim.addColorStop(1, '#3d4b52');
+        context.fillStyle = rim;
+        roundedRect(context, wheelX - 3.2, wheelY - 2.1, 6.4, 4.2, 1.2);
+        context.fill();
+        context.strokeStyle = '#26343a';
+        context.lineWidth = 0.55;
+        context.beginPath();
+        context.moveTo(wheelX - 2.5, wheelY); context.lineTo(wheelX + 2.5, wheelY);
+        context.moveTo(wheelX, wheelY - 1.7); context.lineTo(wheelX, wheelY + 1.7);
+        context.stroke();
+      });
+    });
+    const body = context.createLinearGradient(0, -11, 0, 11);
+    body.addColorStop(0, shiftColor(vehicle.color, 58));
+    body.addColorStop(0.18, shiftColor(vehicle.color, 28));
+    body.addColorStop(0.46, vehicle.color);
+    body.addColorStop(0.78, shiftColor(vehicle.color, -24));
+    body.addColorStop(1, shiftColor(vehicle.color, -52));
+    vehicleBodyPath(context);
+    context.fillStyle = body;
+    context.fill();
+    context.save();
+    vehicleBodyPath(context);
+    context.clip();
+    const clearcoat = context.createRadialGradient(-7, -8, 1, -7, -8, 37);
+    clearcoat.addColorStop(0, 'rgba(255, 255, 244, 0.34)');
+    clearcoat.addColorStop(0.38, 'rgba(255, 255, 244, 0.08)');
+    clearcoat.addColorStop(1, 'rgba(255, 255, 244, 0)');
+    context.fillStyle = clearcoat;
+    context.fillRect(-27, -12, 54, 24);
+    const lengthShade = context.createLinearGradient(-26, 0, 26, 0);
+    lengthShade.addColorStop(0, 'rgba(0, 7, 12, 0.24)');
+    lengthShade.addColorStop(0.25, 'rgba(0, 7, 12, 0)');
+    lengthShade.addColorStop(0.72, 'rgba(255, 255, 255, 0.04)');
+    lengthShade.addColorStop(1, 'rgba(255, 255, 255, 0.16)');
+    context.fillStyle = lengthShade;
+    context.fillRect(-27, -12, 54, 24);
+    for (let i = 0; i < 280; i += 1) {
+      context.fillStyle = rng() > 0.5 ? 'rgba(255, 255, 255, 0.075)' : 'rgba(0, 8, 12, 0.065)';
+      context.fillRect(-25 + rng() * 51, -11 + rng() * 22, 0.25 + rng() * 0.65, 0.2 + rng() * 0.45);
+    }
+    if (vehicle.police) {
+      context.fillStyle = '#e6ece9';
+      context.fillRect(-12, -12, 21, 24);
+      context.fillStyle = '#15252d';
+      context.fillRect(-26, -12, 13, 24);
+      context.fillRect(15, -12, 12, 24);
+      context.fillStyle = '#2c74a0';
+      context.fillRect(-11, -11, 2, 22);
+      context.fillRect(7, -11, 2, 22);
+    } else if (player) {
+      context.fillStyle = 'rgba(245, 248, 231, 0.82)';
+      context.fillRect(-25, -2.6, 51, 1.25);
+      context.fillRect(-25, 1.35, 51, 1.25);
+      context.fillStyle = 'rgba(20, 28, 25, 0.32)';
+      context.fillRect(-25, -1.1, 51, 0.55);
+      context.fillRect(-25, 2.85, 51, 0.55);
+    }
+    context.strokeStyle = 'rgba(2, 10, 14, 0.32)';
+    context.lineWidth = 0.55;
+    [-13, 7, 18].forEach((panelX) => {
+      context.beginPath(); context.moveTo(panelX, -10.5); context.lineTo(panelX, 10.5); context.stroke();
+    });
+    context.strokeStyle = 'rgba(255, 255, 255, 0.13)';
+    context.beginPath(); context.moveTo(16, -8); context.quadraticCurveTo(20, 0, 16, 8); context.stroke();
+    context.beginPath(); context.moveTo(-20, -7); context.quadraticCurveTo(-17, 0, -20, 7); context.stroke();
+    context.restore();
+    vehicleBodyPath(context);
+    context.strokeStyle = 'rgba(2, 8, 12, 0.82)';
+    context.lineWidth = 0.9;
+    context.stroke();
+    const bumper = context.createLinearGradient(0, -10, 0, 10);
+    bumper.addColorStop(0, '#7d898b');
+    bumper.addColorStop(0.45, '#26343a');
+    bumper.addColorStop(1, '#10191e');
+    context.fillStyle = bumper;
+    roundedRect(context, 23.5, -9, 3.5, 18, 1.5); context.fill();
+    roundedRect(context, -27, -9, 3.5, 18, 1.5); context.fill();
+    const sideGlass = context.createLinearGradient(0, -10, 0, 10);
+    sideGlass.addColorStop(0, '#7ea4aa');
+    sideGlass.addColorStop(0.35, '#183b49');
+    sideGlass.addColorStop(1, '#071823');
+    context.fillStyle = sideGlass;
+    roundedRect(context, -8, -10, 16, 3, 1); context.fill();
+    roundedRect(context, -8, 7, 16, 3, 1); context.fill();
+    const rearGlass = context.createLinearGradient(-16, 0, -7, 0);
+    rearGlass.addColorStop(0, '#102c3a');
+    rearGlass.addColorStop(0.5, '#7299a0');
+    rearGlass.addColorStop(1, '#173642');
+    context.fillStyle = rearGlass;
+    context.beginPath();
+    context.moveTo(-16, -7.5); context.lineTo(-8, -9); context.lineTo(-8, 9); context.lineTo(-16, 7.5);
+    context.quadraticCurveTo(-18, 0, -16, -7.5); context.closePath(); context.fill();
+    context.fillStyle = 'rgba(5, 12, 16, 0.58)';
+    roundedRect(context, -13.5, -5.5, 4, 4, 1); context.fill();
+    roundedRect(context, -13.5, 1.5, 4, 4, 1); context.fill();
+    const windshield = context.createLinearGradient(7, -8, 17, 8);
+    windshield.addColorStop(0, '#a1c2c2');
+    windshield.addColorStop(0.28, '#365f6c');
+    windshield.addColorStop(0.62, '#102c3b');
+    windshield.addColorStop(1, '#071a27');
+    context.fillStyle = windshield;
+    context.beginPath();
+    context.moveTo(7, -9); context.lineTo(15, -7); context.quadraticCurveTo(18, 0, 15, 7);
+    context.lineTo(7, 9); context.closePath(); context.fill();
+    context.fillStyle = 'rgba(225, 244, 238, 0.2)';
+    context.beginPath(); context.moveTo(9, -7); context.lineTo(12, -6); context.lineTo(16, 5); context.lineTo(13, 6); context.closePath(); context.fill();
+    context.fillStyle = 'rgba(4, 11, 15, 0.5)';
+    roundedRect(context, 9, -5.5, 4, 4, 1); context.fill();
+    roundedRect(context, 9, 1.5, 4, 4, 1); context.fill();
+    const roof = context.createLinearGradient(0, -9, 0, 9);
+    if (vehicle.police) {
+      roof.addColorStop(0, '#ffffff');
+      roof.addColorStop(0.45, '#dfe7e4');
+      roof.addColorStop(1, '#8e9b9c');
+    } else {
+      roof.addColorStop(0, shiftColor(vehicle.color, 48));
+      roof.addColorStop(0.42, shiftColor(vehicle.color, 12));
+      roof.addColorStop(1, shiftColor(vehicle.color, -34));
+    }
+    context.fillStyle = roof;
+    roundedRect(context, -8, -9, 15, 18, 3); context.fill();
+    context.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+    context.lineWidth = 0.65;
+    context.stroke();
+    const roofSheen = context.createRadialGradient(-3, -5, 0.5, -3, -5, 12);
+    roofSheen.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
+    roofSheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    context.fillStyle = roofSheen;
+    roundedRect(context, -8, -9, 15, 18, 3); context.fill();
+    if (player && !vehicle.police) {
+      context.fillStyle = 'rgba(245, 248, 231, 0.88)';
+      context.fillRect(-7, -2.6, 13, 1.25);
+      context.fillRect(-7, 1.35, 13, 1.25);
+      context.fillStyle = 'rgba(18, 27, 25, 0.78)';
+      roundedRect(context, -4, -3.4, 8, 6.8, 1.2); context.fill();
+      context.fillStyle = '#f2f5e9';
+      context.font = '700 5.5px Arial';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText('07', 0, 0.3);
+    }
+    context.strokeStyle = 'rgba(3, 11, 15, 0.5)';
+    context.lineWidth = 0.55;
+    context.beginPath();
+    context.moveTo(-7, -10); context.lineTo(-7, -8);
+    context.moveTo(7, -10); context.lineTo(7, -8);
+    context.moveTo(-7, 8); context.lineTo(-7, 10);
+    context.moveTo(7, 8); context.lineTo(7, 10);
+    context.stroke();
+    context.fillStyle = '#c4ceca';
+    roundedRect(context, -3, -11, 4, 1, 0.5); context.fill();
+    roundedRect(context, -3, 10, 4, 1, 0.5); context.fill();
+    context.fillStyle = shiftColor(vehicle.color, -35);
+    roundedRect(context, 4, -15, 5, 3, 1); context.fill();
+    roundedRect(context, 4, 12, 5, 3, 1); context.fill();
+    context.fillStyle = '#111f26';
+    roundedRect(context, 5, -14.5, 3, 1.5, 0.7); context.fill();
+    roundedRect(context, 5, 13, 3, 1.5, 0.7); context.fill();
+    context.strokeStyle = 'rgba(2, 9, 13, 0.55)';
+    context.lineWidth = 0.6;
+    context.beginPath(); context.arc(-18, 8.5, 1.6, 0, core.TAU); context.stroke();
+    context.fillStyle = '#101a1f';
+    roundedRect(context, 24, -3, 2.5, 6, 0.8); context.fill();
+    context.strokeStyle = '#738187';
+    context.lineWidth = 0.45;
+    for (let grilleY = -2; grilleY <= 2; grilleY += 1) {
+      context.beginPath(); context.moveTo(24.2, grilleY); context.lineTo(26.2, grilleY); context.stroke();
+    }
+    [-1, 1].forEach((side) => {
+      const lampY = side * 7;
+      const headlight = context.createLinearGradient(21, lampY, 26, lampY);
+      headlight.addColorStop(0, '#7e9ba4');
+      headlight.addColorStop(0.45, '#e9f5ed');
+      headlight.addColorStop(1, '#fff7cf');
+      context.fillStyle = headlight;
+      roundedRect(context, 21, lampY - 2.5, 5, 5, 1.2); context.fill();
+      context.strokeStyle = '#d7e5df';
+      context.lineWidth = 0.45;
+      context.beginPath(); context.moveTo(22, lampY); context.lineTo(25.5, lampY); context.stroke();
+      const taillight = context.createLinearGradient(-26, lampY, -21, lampY);
+      taillight.addColorStop(0, '#7d1518');
+      taillight.addColorStop(0.5, '#e33b32');
+      taillight.addColorStop(1, '#5d1418');
+      context.fillStyle = taillight;
+      roundedRect(context, -26, lampY - 2.5, 5, 5, 1.2); context.fill();
+    });
+    context.fillStyle = '#d8ddd4';
+    context.fillRect(-27.2, -2, 1.8, 4);
+    context.fillRect(25.5, -2, 1.8, 4);
+    if (vehicle.police) {
+      context.fillStyle = '#0b1218';
+      roundedRect(context, -3, -12, 6, 24, 2); context.fill();
+      context.fillStyle = 'rgba(255, 55, 70, 0.48)';
+      roundedRect(context, -2, -10, 4, 8, 1); context.fill();
+      context.fillStyle = 'rgba(70, 125, 255, 0.48)';
+      roundedRect(context, -2, 2, 4, 8, 1); context.fill();
+      context.fillStyle = '#10191e';
+      context.beginPath(); context.arc(8, -11.5, 1.8, 0, core.TAU); context.fill();
+    }
+    return sprite;
+  }
+
+  function getVehicleSprite(vehicle, player) {
+    const key = vehicleSpriteKey(vehicle, player);
+    if (!vehicleSprites.has(key)) {
+      vehicleSprites.set(key, createVehicleSprite(vehicle, player, key));
+    }
+    return vehicleSprites.get(key);
+  }
+
   function drawVehicle(vehicle, player = false) {
     if (!visible(vehicle.x, vehicle.y, 70)) return;
     const point = screenPosition(vehicle.x, vehicle.y);
     ctx.save();
     ctx.translate(point.x, point.y);
     ctx.rotate(vehicle.angle);
-    ctx.fillStyle = '#02070b99';
-    roundedRect(ctx, -23, -7, 48, 25, 6); ctx.fill();
-    ctx.fillStyle = '#05090d';
-    roundedRect(ctx, -16, -14, 11, 5, 2); ctx.fill();
-    roundedRect(ctx, 7, -14, 11, 5, 2); ctx.fill();
-    roundedRect(ctx, -16, 9, 11, 5, 2); ctx.fill();
-    roundedRect(ctx, 7, 9, 11, 5, 2); ctx.fill();
-    ctx.fillStyle = '#56636a';
-    ctx.fillRect(-13, -14, 5, 1);
-    ctx.fillRect(10, -14, 5, 1);
-    ctx.fillRect(-13, 13, 5, 1);
-    ctx.fillRect(10, 13, 5, 1);
-    const body = ctx.createLinearGradient(0, -12, 0, 12);
-    body.addColorStop(0, shiftColor(vehicle.color, 38));
-    body.addColorStop(0.42, vehicle.color);
-    body.addColorStop(1, shiftColor(vehicle.color, -38));
-    ctx.fillStyle = body;
-    roundedRect(ctx, -23, -11, 46, 22, 5); ctx.fill();
-    ctx.strokeStyle = '#07111899';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = shiftColor(vehicle.color, -24);
-    roundedRect(ctx, 0, -14, 6, 3, 1); ctx.fill();
-    roundedRect(ctx, 0, 11, 6, 3, 1); ctx.fill();
-    ctx.fillStyle = '#0d1c26';
-    roundedRect(ctx, -14, -8, 8, 16, 2); ctx.fill();
-    const glass = ctx.createLinearGradient(-5, -8, 12, 8);
-    glass.addColorStop(0, '#284b5a');
-    glass.addColorStop(0.5, '#8bc6bd');
-    glass.addColorStop(1, '#173440');
-    ctx.fillStyle = glass;
-    ctx.beginPath(); ctx.moveTo(5, -7); ctx.lineTo(13, -5); ctx.lineTo(13, 5); ctx.lineTo(5, 7); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = shiftColor(vehicle.color, player ? 12 : -12);
-    roundedRect(ctx, -6, -8, 12, 16, 2); ctx.fill();
-    ctx.strokeStyle = '#e8f4e52e';
-    ctx.beginPath(); ctx.moveTo(-18, -8); ctx.lineTo(16, -8); ctx.stroke();
-    ctx.strokeStyle = '#07111888';
-    ctx.beginPath(); ctx.moveTo(16, -9); ctx.lineTo(16, 9); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-18, -9); ctx.lineTo(-18, 9); ctx.stroke();
-    if (player) {
-      ctx.fillStyle = '#1c2828';
-      ctx.fillRect(-20, -2, 35, 4);
-      ctx.fillStyle = '#e8eddf';
-      ctx.font = '700 6px Courier New';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('07', -1, 0);
-    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(
+      getVehicleSprite(vehicle, player),
+      VEHICLE_SPRITE_BOUNDS.x,
+      VEHICLE_SPRITE_BOUNDS.y,
+      VEHICLE_SPRITE_BOUNDS.w,
+      VEHICLE_SPRITE_BOUNDS.h
+    );
     const braking = player && (controls.down || controls.handbrake);
-    ctx.shadowBlur = braking ? 13 : 6;
-    ctx.shadowColor = '#fff4bd';
-    ctx.fillStyle = '#fff4bd';
-    roundedRect(ctx, 19, -8, 4, 5, 1); ctx.fill();
-    roundedRect(ctx, 19, 3, 4, 5, 1); ctx.fill();
-    ctx.shadowColor = '#ff4038';
-    ctx.fillStyle = braking ? '#ffb0a0' : '#ff6445';
-    roundedRect(ctx, -23, -8, 3, 5, 1); ctx.fill();
-    roundedRect(ctx, -23, 3, 3, 5, 1); ctx.fill();
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    [-1, 1].forEach((side) => {
+      const lampY = side * 7;
+      const headlightGlow = ctx.createRadialGradient(24, lampY, 0, 24, lampY, 8);
+      headlightGlow.addColorStop(0, 'rgba(255, 250, 214, 0.52)');
+      headlightGlow.addColorStop(1, 'rgba(255, 250, 214, 0)');
+      ctx.fillStyle = headlightGlow;
+      ctx.beginPath(); ctx.arc(24, lampY, 8, 0, core.TAU); ctx.fill();
+    });
+    ctx.shadowColor = '#ff3028';
+    ctx.shadowBlur = braking ? 15 : 5;
+    ctx.fillStyle = braking ? 'rgba(255, 190, 165, 0.95)' : 'rgba(255, 55, 42, 0.34)';
+    roundedRect(ctx, -26, -9.5, 4, 5, 1); ctx.fill();
+    roundedRect(ctx, -26, 4.5, 4, 5, 1); ctx.fill();
     ctx.shadowBlur = 0;
     if (player && (controls.left || controls.right) && Math.sin(elapsed * 12) > 0) {
-      ctx.fillStyle = '#ffb14a';
-      ctx.fillRect(17, controls.left ? -11 : 9, 4, 2);
-      ctx.fillRect(-21, controls.left ? -11 : 9, 4, 2);
-    }
-    if (vehicle.police) {
-      ctx.fillStyle = '#17232b';
-      ctx.fillRect(-18, -11, 18, 22);
-      ctx.fillStyle = '#e8eddf';
-      ctx.fillRect(-1, -11, 9, 22);
-      const redFirst = Math.sin(vehicle.flash) > 0;
-      ctx.shadowBlur = 12;
-      ctx.shadowColor = redFirst ? '#ff4d5e' : '#5d8dff';
-      ctx.fillStyle = redFirst ? '#ff4d5e' : '#5d8dff';
-      ctx.fillRect(-5, -13, 10, 4);
-      ctx.shadowColor = redFirst ? '#5d8dff' : '#ff4d5e';
-      ctx.fillStyle = redFirst ? '#5d8dff' : '#ff4d5e';
-      ctx.fillRect(-5, 9, 10, 4);
+      ctx.shadowColor = '#ffb14a';
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = '#ffd27a';
+      const indicatorY = controls.left ? -10 : 8;
+      roundedRect(ctx, 20, indicatorY, 4, 2, 0.7); ctx.fill();
+      roundedRect(ctx, -24, indicatorY, 4, 2, 0.7); ctx.fill();
       ctx.shadowBlur = 0;
     }
+    if (vehicle.police) {
+      const redFirst = Math.sin(vehicle.flash) > 0;
+      ctx.shadowBlur = 14;
+      ctx.shadowColor = redFirst ? '#ff4d5e' : '#5d8dff';
+      ctx.fillStyle = redFirst ? '#ff8b96' : '#596d77';
+      roundedRect(ctx, -2, -10, 4, 8, 1); ctx.fill();
+      ctx.shadowColor = redFirst ? '#5d8dff' : '#ff4d5e';
+      ctx.fillStyle = redFirst ? '#596d77' : '#8eb2ff';
+      roundedRect(ctx, -2, 2, 4, 8, 1); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
     ctx.restore();
   }
 
