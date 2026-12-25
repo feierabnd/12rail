@@ -386,6 +386,26 @@
     if (health <= 0) endGame(false);
   }
 
+  function resolveBuildingCollisions(vehicle) {
+    let hit = false;
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (const building of city.buildings) {
+        const resolution = core.resolveCircleRect(vehicle.x, vehicle.y, vehicle.radius, building);
+        if (resolution) {
+          vehicle.x = resolution.x;
+          vehicle.y = resolution.y;
+          hit = true;
+        }
+      }
+    }
+    const boundedX = core.clamp(vehicle.x, 25, WORLD.width - 25);
+    const boundedY = core.clamp(vehicle.y, 25, WORLD.height - 25);
+    if (boundedX !== vehicle.x || boundedY !== vehicle.y) hit = true;
+    vehicle.x = boundedX;
+    vehicle.y = boundedY;
+    return hit;
+  }
+
   function updateCar(dt) {
     const previousX = car.x;
     const previousY = car.y;
@@ -395,22 +415,7 @@
     car.angle = next.angle;
     car.speed = next.speed;
     car.onRoad = next.onRoad;
-    let hit = false;
-    for (let pass = 0; pass < 2; pass += 1) {
-      for (const building of city.buildings) {
-        const resolution = core.resolveCircleRect(car.x, car.y, car.radius, building);
-        if (resolution) {
-          car.x = resolution.x;
-          car.y = resolution.y;
-          hit = true;
-        }
-      }
-    }
-    const boundedX = core.clamp(car.x, 25, WORLD.width - 25);
-    const boundedY = core.clamp(car.y, 25, WORLD.height - 25);
-    if (boundedX !== car.x || boundedY !== car.y) hit = true;
-    car.x = boundedX;
-    car.y = boundedY;
+    const hit = resolveBuildingCollisions(car);
     if (hit) {
       if (Math.abs(car.speed) > 115) {
         damagePlayer(5);
@@ -439,11 +444,14 @@
       }
     }
     for (const vehicle of traffic) {
-      if (core.distance(car.x, car.y, vehicle.x, vehicle.y) < 31) {
-        const angle = Math.atan2(car.y - vehicle.y, car.x - vehicle.x);
-        car.x += Math.cos(angle) * 9;
-        car.y += Math.sin(angle) * 9;
-        car.speed *= -0.22;
+      const collision = core.resolveCirclePair(car, vehicle, 1);
+      if (!collision) continue;
+      car.x = collision.ax;
+      car.y = collision.ay;
+      car.speed *= -0.22;
+      vehicle.speed *= 0.72;
+      resolveBuildingCollisions(car);
+      if (incidentCooldown <= 0) {
         damagePlayer(7);
         spawnParticles(car.x, car.y, '#ff6445', 10);
         registerIncident('VERKEHRSUNFALL', 1);
@@ -493,10 +501,16 @@
 
   function spawnPolice() {
     const points = [];
-    ROADS.vertical.forEach((x) => ROADS.horizontal.forEach((y) => points.push({ x, y })));
-    points.sort((a, b) => core.distance(b.x, b.y, car.x, car.y) - core.distance(a.x, a.y, car.x, car.y));
-    const point = points[Math.floor(random() * Math.min(5, points.length))];
-    police.push({ x: point.x, y: point.y, angle: 0, speed: 0, radius: 16, color: '#e8eddf', police: true, flash: 0, cooldown: 0 });
+    ROADS.vertical.forEach((x) => ROADS.horizontal.forEach((y) => {
+      const distance = core.distance(x, y, car.x, car.y);
+      if (distance >= 340 && distance <= 820) points.push({ x, y, distance });
+    }));
+    points.sort((a, b) => a.distance - b.distance);
+    const fallback = ROADS.vertical.map((x) => ({ x, y: car.y }));
+    const candidates = points.length > 0 ? points : fallback;
+    const point = candidates[Math.floor(random() * Math.min(4, candidates.length))];
+    const angle = Math.atan2(car.y - point.y, car.x - point.x);
+    police.push({ x: point.x, y: point.y, angle, speed: 85, radius: 16, color: '#e8eddf', police: true, flash: 0, cooldown: 0 });
     showToast('POLIZEI IST UNTERWEGS // BLEIB IN BEWEGUNG');
   }
 
@@ -522,29 +536,85 @@
     } else {
       police = [];
     }
-    for (const officer of police) {
+    for (let index = 0; index < police.length; index += 1) {
+      const officer = police[index];
       officer.flash += dt * 8;
       officer.cooldown = Math.max(0, officer.cooldown - dt);
-      const targetAngle = Math.atan2(car.y - officer.y, car.x - officer.x);
-      const turn = core.clamp(core.angleDifference(officer.angle, targetAngle), -2.5 * dt, 2.5 * dt);
-      officer.angle += turn;
-      officer.speed = Math.min(265, officer.speed + 170 * dt);
+      const distanceToCar = core.distance(officer.x, officer.y, car.x, car.y);
+      const lead = core.clamp(distanceToCar / 520, 0, 0.42);
+      const targetX = car.x + Math.cos(car.angle) * car.speed * lead;
+      const targetY = car.y + Math.sin(car.angle) * car.speed * lead;
+      let desiredX = targetX - officer.x;
+      let desiredY = targetY - officer.y;
+      const desiredLength = Math.hypot(desiredX, desiredY) || 1;
+      desiredX /= desiredLength;
+      desiredY /= desiredLength;
+      const lookAhead = 32 + officer.speed * 0.2;
+      const aheadX = officer.x + Math.cos(officer.angle) * lookAhead;
+      const aheadY = officer.y + Math.sin(officer.angle) * lookAhead;
+      for (const building of city.buildings) {
+        if (!core.circleIntersectsRect(aheadX, aheadY, officer.radius + 9, building)) continue;
+        const nearestX = core.clamp(aheadX, building.x, building.x + building.w);
+        const nearestY = core.clamp(aheadY, building.y, building.y + building.h);
+        let awayX = aheadX - nearestX;
+        let awayY = aheadY - nearestY;
+        let awayLength = Math.hypot(awayX, awayY);
+        if (awayLength < 0.001) {
+          awayX = officer.x - (building.x + building.w / 2);
+          awayY = officer.y - (building.y + building.h / 2);
+          awayLength = Math.hypot(awayX, awayY);
+        }
+        if (awayLength < 0.001) {
+          awayX = -desiredY;
+          awayY = desiredX;
+          awayLength = 1;
+        }
+        desiredX += awayX / awayLength * 3;
+        desiredY += awayY / awayLength * 3;
+      }
+      const targetAngle = Math.atan2(desiredY, desiredX);
+      const turnRate = 3 + wanted * 0.15;
+      const turn = core.clamp(core.angleDifference(officer.angle, targetAngle), -turnRate * dt, turnRate * dt);
+      officer.angle = core.normalizeAngle(officer.angle + turn);
+      const maxSpeed = Math.min(365, 325 + wanted * 8);
+      const acceleration = distanceToCar < 52 ? -280 : (distanceToCar > 450 ? 230 : 195);
+      officer.speed = core.clamp(officer.speed + acceleration * dt, 0, maxSpeed);
       officer.x += Math.cos(officer.angle) * officer.speed * dt;
       officer.y += Math.sin(officer.angle) * officer.speed * dt;
-      officer.x = core.clamp(officer.x, 25, WORLD.width - 25);
-      officer.y = core.clamp(officer.y, 25, WORLD.height - 25);
-      for (const building of city.buildings) {
-        const resolution = core.resolveCircleRect(officer.x, officer.y, officer.radius, building);
-        if (resolution) {
-          officer.x = resolution.x;
-          officer.y = resolution.y;
-          officer.speed *= 0.45;
-        }
+      if (resolveBuildingCollisions(officer)) officer.speed *= 0.5;
+      for (let otherIndex = index + 1; otherIndex < police.length; otherIndex += 1) {
+        const other = police[otherIndex];
+        const separation = core.resolveCirclePair(officer, other);
+        if (!separation) continue;
+        officer.x = separation.ax;
+        officer.y = separation.ay;
+        other.x = separation.bx;
+        other.y = separation.by;
+        officer.speed *= 0.65;
+        other.speed *= 0.65;
+        resolveBuildingCollisions(officer);
+        resolveBuildingCollisions(other);
       }
-      if (core.distance(officer.x, officer.y, car.x, car.y) < 35 && officer.cooldown <= 0) {
-        officer.cooldown = 1.5;
-        car.speed *= 0.45;
-        damagePlayer(10);
+      const impact = Math.abs(officer.speed) + Math.abs(car.speed) * 0.35;
+      let collision = core.resolveCirclePair(car, officer, 0.35);
+      if (!collision) continue;
+      car.x = collision.ax;
+      car.y = collision.ay;
+      officer.x = collision.bx;
+      officer.y = collision.by;
+      resolveBuildingCollisions(car);
+      resolveBuildingCollisions(officer);
+      collision = core.resolveCirclePair(car, officer, 0);
+      if (collision) {
+        officer.x = collision.bx;
+        officer.y = collision.by;
+        resolveBuildingCollisions(officer);
+      }
+      car.speed *= 0.62;
+      officer.speed *= -0.22;
+      if (officer.cooldown <= 0 && impact > 18) {
+        officer.cooldown = 0.9;
+        damagePlayer(Math.round(core.clamp(4 + impact * 0.025, 4, 12)));
         spawnParticles(car.x, car.y, '#6ba8ff', 9);
         registerIncident('POLIZEIKONTAKT', 1);
       }
