@@ -96,3 +96,76 @@ test('seededRandom is deterministic', () => {
   const second = core.seededRandom(1997);
   assert.deepEqual([first(), first(), first()], [second(), second(), second()]);
 });
+
+test('createFeedback clamps trauma and returns it to zero within 1/decay real seconds', () => {
+  const feedback = core.createFeedback({ decay: 1.4 });
+  feedback.update(0);
+  feedback.addTrauma(0.5);
+  feedback.addTrauma(2);
+  assert.equal(feedback.trauma, 1);
+  feedback.update(0.5);
+  assert.ok(feedback.trauma > 0);
+  feedback.update(2);
+  assert.equal(feedback.trauma, 0);
+});
+
+test('createFeedback keeps decaying trauma in real time while time scale is near zero', () => {
+  const feedback = core.createFeedback({ decay: 1.4 });
+  feedback.update(0);
+  feedback.addTrauma(0.8);
+  feedback.hitStop(10, { slow: 0 });
+  assert.equal(feedback.timeScale, 0);
+  const before = feedback.trauma;
+  feedback.update(0.5);
+  assert.ok(feedback.trauma < before);
+  feedback.update(2);
+  assert.equal(feedback.trauma, 0);
+});
+
+test('overlapping hit-stops share one deadline and restore time scale afterwards', () => {
+  const feedback = core.createFeedback();
+  feedback.update(0);
+  feedback.hitStop(0.05);
+  assert.equal(feedback.timeScale, 0.05);
+  feedback.update(0.03);
+  feedback.hitStop(0.08);
+  assert.equal(feedback.timeScale, 0.05);
+  feedback.update(0.06);
+  assert.equal(feedback.timeScale, 0.05);
+  feedback.update(0.12);
+  assert.equal(feedback.timeScale, 1);
+});
+
+test('a hit during slow motion never speeds the game back up early', () => {
+  const feedback = core.createFeedback();
+  feedback.update(0);
+  feedback.hitStop(0.2, { slow: 0.2 });
+  assert.equal(feedback.timeScale, 0.2);
+  feedback.update(0.05);
+  feedback.hitStop(0.05, { slow: 0.05 });
+  feedback.update(0.08);
+  assert.equal(feedback.timeScale, 0.05);
+  feedback.update(0.25);
+  assert.equal(feedback.timeScale, 1);
+});
+
+test('shakeOffset scales with squared trauma and rests at zero', () => {
+  const rest = core.shakeOffset(0, 1234, 22);
+  assert.equal(rest.x, 0);
+  assert.equal(rest.y, 0);
+  const half = core.shakeOffset(0.5, 1234, 22);
+  const full = core.shakeOffset(1, 1234, 22);
+  assert.ok(Math.abs(half.x) < Math.abs(full.x) * 0.30);
+  assert.ok(Math.abs(full.x) <= 22);
+  assert.ok(Math.abs(full.y) <= 22 * 0.6);
+});
+
+test('createFeedback reset returns every channel to rest', () => {
+  const feedback = core.createFeedback();
+  feedback.update(0);
+  feedback.addTrauma(0.5);
+  feedback.hitStop(2);
+  feedback.reset();
+  assert.equal(feedback.trauma, 0);
+  assert.equal(feedback.timeScale, 1);
+});

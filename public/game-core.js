@@ -92,6 +92,53 @@
     };
   }
 
+  function shakeOffset(trauma, phase, maxOffset) {
+    const strength = clamp(trauma, 0, 1) ** 2;
+    return {
+      x: Math.sin(phase * 91) * maxOffset * strength,
+      y: Math.cos(phase * 73) * maxOffset * 0.6 * strength
+    };
+  }
+
+  function createFeedback(options = {}) {
+    const decay = typeof options.decay === 'number' && options.decay > 0 ? options.decay : 1.4;
+    let trauma = 0;
+    let stopDeadline = null;
+    let slow = 0.05;
+    let lastNow = null;
+    return {
+      get trauma() { return trauma; },
+      get timeScale() { return stopDeadline === null ? 1 : slow; },
+      addTrauma(amount) {
+        trauma = clamp(trauma + Math.max(0, amount), 0, 1);
+      },
+      hitStop(duration, settings = {}) {
+        if (!(duration > 0)) return;
+        const factor = clamp(settings.slow == null ? 0.05 : settings.slow, 0, 1);
+        const now = lastNow == null ? 0 : lastNow;
+        if (stopDeadline === null) {
+          slow = factor;
+          stopDeadline = now + duration;
+        } else {
+          slow = Math.min(slow, factor);
+          stopDeadline = Math.max(stopDeadline, now + duration);
+        }
+      },
+      update(now) {
+        if (lastNow === null) lastNow = now;
+        const realDt = Math.max(0, now - lastNow);
+        lastNow = now;
+        if (trauma > 0) trauma = Math.max(0, trauma - decay * realDt);
+        if (stopDeadline !== null && now >= stopDeadline) stopDeadline = null;
+      },
+      reset() {
+        trauma = 0;
+        stopDeadline = null;
+        lastNow = null;
+      }
+    };
+  }
+
   function formatTime(seconds) {
     const safe = Math.max(0, Math.ceil(seconds));
     const minutes = Math.floor(safe / 60);
@@ -157,6 +204,8 @@
     seededRandom,
     maxForwardSpeed,
     policeSpeedLimit,
-    steppedCar
+    steppedCar,
+    shakeOffset,
+    createFeedback
   };
 });
