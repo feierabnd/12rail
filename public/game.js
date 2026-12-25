@@ -21,6 +21,7 @@
   ].forEach((id) => { ui[id] = document.getElementById(id); });
 
   const WORLD = { width: 2400, height: 1800 };
+  const CAMERA_ZOOM = 1.15;
   const ROADS = { vertical: [180, 660, 1140, 1620, 2100], horizontal: [180, 620, 1060, 1500], width: 116, sidewalk: 25 };
   const MISSIONS = [
     {
@@ -576,7 +577,7 @@
       const turnRate = 3 + wanted * 0.15;
       const turn = core.clamp(core.angleDifference(officer.angle, targetAngle), -turnRate * dt, turnRate * dt);
       officer.angle = core.normalizeAngle(officer.angle + turn);
-      const maxSpeed = Math.min(365, 325 + wanted * 8);
+      const maxSpeed = core.policeSpeedLimit(core.isOnRoad(officer.x, officer.y, ROADS));
       const acceleration = distanceToCar < 52 ? -280 : (distanceToCar > 450 ? 230 : 195);
       officer.speed = core.clamp(officer.speed + acceleration * dt, 0, maxSpeed);
       officer.x += Math.cos(officer.angle) * officer.speed * dt;
@@ -679,9 +680,9 @@
 
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
-    view.w = Math.max(1, rect.width);
-    view.h = Math.max(1, rect.height);
-    view.dpr = Math.min(2, window.devicePixelRatio || 1);
+    view.w = Math.max(1, rect.width / CAMERA_ZOOM);
+    view.h = Math.max(1, rect.height / CAMERA_ZOOM);
+    view.dpr = Math.min(2, window.devicePixelRatio || 1) * CAMERA_ZOOM;
     canvas.width = Math.round(view.w * view.dpr);
     canvas.height = Math.round(view.h * view.dpr);
     ctx.imageSmoothingEnabled = false;
