@@ -1,7 +1,7 @@
 {
   "name": "12rail",
   "version": "1.0.0",
-  "description": "City Heat - a Three.js 3D street arcade game",
+  "description": "City Heat - a top-down 2D street arcade game inspired by GTA 2",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
