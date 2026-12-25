@@ -1,4 +1,4 @@
-const CACHE_NAME = 'city-heat-v7';
+const CACHE_NAME = 'city-heat-v8';
 const BASE_URL = new URL('./', self.registration.scope);
 const STATIC_ASSETS = [
   '',

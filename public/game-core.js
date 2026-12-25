@@ -68,6 +68,30 @@
     };
   }
 
+  function resolveCirclePair(a, b, aShare = 0.5) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const minimum = a.radius + b.radius;
+    const squaredDistance = dx * dx + dy * dy;
+    if (squaredDistance >= minimum * minimum) return null;
+    const length = Math.sqrt(squaredDistance);
+    const nx = length > 0 ? dx / length : 1;
+    const ny = length > 0 ? dy / length : 0;
+    const overlap = minimum - length;
+    const share = clamp(aShare, 0, 1);
+    const aMovement = overlap * share;
+    const bMovement = overlap - aMovement;
+    return {
+      ax: a.x - nx * aMovement,
+      ay: a.y - ny * aMovement,
+      bx: b.x + nx * bMovement,
+      by: b.y + ny * bMovement,
+      nx,
+      ny,
+      overlap
+    };
+  }
+
   function formatTime(seconds) {
     const safe = Math.max(0, Math.ceil(seconds));
     const minutes = Math.floor(safe / 60);
@@ -120,6 +144,7 @@
     isOnRoad,
     circleIntersectsRect,
     resolveCircleRect,
+    resolveCirclePair,
     formatTime,
     seededRandom,
     steppedCar

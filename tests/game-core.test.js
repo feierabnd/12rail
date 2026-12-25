@@ -32,6 +32,30 @@ test('resolveCircleRect pushes a car out of a building', () => {
   assert.equal(inside.y, 150);
 });
 
+test('resolveCirclePair separates overlapping vehicles without moving distant pairs', () => {
+  const car = { x: 100, y: 100, radius: 17 };
+  const officer = { x: 125, y: 100, radius: 16 };
+  const resolution = core.resolveCirclePair(car, officer, 0.25);
+  assert.ok(resolution);
+  assert.equal(resolution.nx, 1);
+  assert.equal(resolution.ny, 0);
+  assert.equal(resolution.overlap, 8);
+  assert.equal(resolution.ax, 98);
+  assert.equal(resolution.bx, 131);
+  assert.equal(core.distance(resolution.ax, resolution.ay, resolution.bx, resolution.by), 33);
+  assert.equal(core.resolveCirclePair(car, { x: 200, y: 100, radius: 16 }), null);
+});
+
+test('resolveCirclePair handles exactly overlapping vehicles deterministically', () => {
+  const first = { x: 50, y: 60, radius: 10 };
+  const second = { x: 50, y: 60, radius: 10 };
+  const resolution = core.resolveCirclePair(first, second);
+  assert.equal(resolution.nx, 1);
+  assert.equal(resolution.ny, 0);
+  assert.equal(resolution.ax, 40);
+  assert.equal(resolution.bx, 60);
+});
+
 test('steppedCar accelerates and steers in the expected direction', () => {
   const car = { x: 100, y: 350, angle: 0, speed: 0 };
   const accelerated = core.steppedCar(car, { up: true, right: true }, 0.1, roads);
