@@ -32,7 +32,7 @@
     <main class="game-layout">
       <section class="game-column" aria-label="Spielbereich">
         <div class="game-frame" id="gameFrame">
-          <canvas id="gameCanvas" tabindex="0" aria-label="City Heat Spielfläche. Steuere das Auto mit WASD oder den Pfeiltasten."></canvas>
+          <canvas id="gameCanvas" tabindex="0" aria-label="City Heat Spielfläche. Steuere Auto oder Figur mit WASD oder den Pfeiltasten. E steigt ein oder aus und interagiert."></canvas>
           <div class="scanlines" aria-hidden="true"></div>
           <div class="hud hud-top">
             <div class="hud-block district-block"><span class="hud-label">AKTUELLER BEZIRK</span><strong id="districtName">DOWNTOWN</strong></div>
@@ -40,9 +40,9 @@
             <div class="hud-block clock-block"><strong id="clockValue">22:47</strong><span class="hud-label">NACHTSCHICHT</span></div>
           </div>
           <div class="hud hud-bottom">
-            <div class="speed-block"><div><strong id="speedValue">000</strong><span>KM/H</span></div><span class="gear-value" id="gearValue">N</span></div>
+            <div class="speed-block"><div><strong id="speedValue">000</strong><span id="speedUnit">KM/H</span></div><span class="gear-value" id="gearValue">N</span></div>
             <div class="mission-hint"><span class="hint-pulse"></span><span id="missionHint">BEREIT FÜR DEINE ERSTE FAHRT</span></div>
-            <div class="health-block"><div class="health-copy"><span>FAHRZEUG</span><strong id="healthValue">100%</strong></div><div class="health-track"><div id="healthBar"></div></div></div>
+            <div class="health-block"><div class="health-copy"><span id="healthLabel">FAHRZEUG</span><strong id="healthValue">100%</strong></div><div class="health-track"><div id="healthBar"></div></div></div>
           </div>
           <div class="interaction-prompt" id="interactionPrompt" hidden><kbd>E</kbd><span id="interactionText">PAKET AUFNEHMEN</span></div>
           <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -59,7 +59,7 @@
               <div class="briefing-number">01<span>/</span>DEINE SCHICHT</div>
               <h2>HEUTE NACHT<br>WIRD GELIEFERT.</h2>
               <p>Drei Jobs. Eine Stadt.<br>Dein Wagen ist der Schlüssel.</p>
-              <div class="briefing-controls"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>FAHREN</span></div><div><kbd>E</kbd><span>INTERAGIEREN</span></div><div><kbd>SPACE</kbd><span>HANDBREMSE</span></div></div>
+              <div class="briefing-controls"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>FAHREN / GEHEN</span></div><div><kbd>E</kbd><span>EIN/AUS + AKTION</span></div><div><kbd>SPACE</kbd><span>HANDBREMSE</span></div></div>
             </div>
           </div>
 
@@ -72,10 +72,10 @@
 
           <div class="mobile-controls" aria-label="Touch-Steuerung">
             <div class="steering-controls"><button type="button" data-control="left" aria-label="Links lenken">←</button><button type="button" data-control="right" aria-label="Rechts lenken">→</button></div>
-            <div class="pedal-controls"><button type="button" data-control="handbrake" aria-label="Handbremse">HB</button><button type="button" data-control="down" aria-label="Bremsen und rückwärts">▼</button><button class="pedal-main" type="button" data-control="up" aria-label="Gas geben">▲</button><button class="action-control" type="button" data-action="true" aria-label="Interagieren">E</button></div>
+            <div class="pedal-controls"><button type="button" data-control="handbrake" aria-label="Handbremse">HB</button><button type="button" data-control="down" aria-label="Bremsen und rückwärts">▼</button><button class="pedal-main" type="button" data-control="up" aria-label="Gas geben">▲</button><button class="action-control" type="button" data-action="true" aria-label="Ein- oder aussteigen bzw. interagieren">E</button></div>
           </div>
         </div>
-        <div class="under-bar"><div class="key-legend"><span><kbd>WASD</kbd> FAHREN</span><span><kbd>E</kbd> AKTION</span><span><kbd>SPACE</kbd> HANDBREMSE</span><span><kbd>P</kbd> PAUSE</span></div><span class="save-status" id="statusText"><i></i> BEREIT</span></div>
+        <div class="under-bar"><div class="key-legend"><span><kbd>WASD</kbd> FAHREN / GEHEN</span><span><kbd>E</kbd> EIN/AUS + AKTION</span><span><kbd>SPACE</kbd> HANDBREMSE</span><span><kbd>P</kbd> PAUSE</span></div><span class="save-status" id="statusText"><i></i> BEREIT</span></div>
       </section>
 
       <aside class="sidebar" aria-label="Spielinformationen">

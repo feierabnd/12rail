@@ -162,6 +162,31 @@
     return maxForwardSpeed(onRoad) * 0.97;
   }
 
+  function steppedPerson(person, controls, dt, speed = 112) {
+    const horizontal = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
+    const vertical = (controls.down ? 1 : 0) - (controls.up ? 1 : 0);
+    const moving = horizontal !== 0 || vertical !== 0;
+    if (!moving) {
+      return { x: person.x, y: person.y, angle: person.angle, phase: person.phase, moving: false };
+    }
+    const length = Math.hypot(horizontal, vertical);
+    const angle = Math.atan2(vertical, horizontal);
+    return {
+      x: person.x + (horizontal / length) * speed * dt,
+      y: person.y + (vertical / length) * speed * dt,
+      angle: normalizeAngle(angle),
+      phase: person.phase + dt * 10,
+      moving: true
+    };
+  }
+
+  function vehicleExitPosition(vehicle, side = 1, offset = 30) {
+    return {
+      x: vehicle.x + Math.sin(vehicle.angle) * offset * side,
+      y: vehicle.y - Math.cos(vehicle.angle) * offset * side
+    };
+  }
+
   function steppedCar(car, controls, dt, roads) {
     const throttle = (controls.up ? 1 : 0) - (controls.down ? 1 : 0);
     const steering = (controls.right ? 1 : 0) - (controls.left ? 1 : 0);
@@ -205,6 +230,8 @@
     maxForwardSpeed,
     policeSpeedLimit,
     steppedCar,
+    steppedPerson,
+    vehicleExitPosition,
     shakeOffset,
     createFeedback
   };
