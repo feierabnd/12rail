@@ -10,8 +10,8 @@
   const mctx = minimap.getContext('2d');
   const ui = {};
   [
-    'districtName', 'wantedStars', 'clockValue', 'speedValue', 'gearValue', 'missionHint',
-    'healthValue', 'healthBar', 'interactionPrompt', 'interactionText', 'toast', 'startScreen',
+    'districtName', 'wantedStars', 'clockValue', 'speedValue', 'speedUnit', 'gearValue', 'missionHint',
+    'healthValue', 'healthLabel', 'healthBar', 'interactionPrompt', 'interactionText', 'toast', 'startScreen',
     'pauseScreen', 'endScreen', 'startButton', 'resumeButton', 'restartButton', 'pauseRestartButton',
     'pauseButton', 'soundButton', 'soundLabel', 'statusText', 'missionNumber', 'missionKicker',
     'missionTitle', 'missionDescription', 'missionIcon', 'routeFrom', 'routeTo', 'routeFromState',
@@ -44,6 +44,8 @@
     }
   ];
   const CAR_COLORS = ['#e76f51', '#69d9d0', '#e9c46a', '#8ecae6', '#b79ced', '#e8eddf', '#ef8354'];
+  const VEHICLE_INTERACTION_RANGE = 52;
+  const EXIT_SPEED_LIMIT = 25;
   const BUILDING_COLORS = ['#34434b', '#3e4b50', '#414b55', '#2e3d47', '#4b4c4b', '#354b50'];
   const controls = Object.create(null);
   const view = { w: 1280, h: 720, dpr: 1 };
@@ -68,6 +70,8 @@
   let particles = [];
   let skidMarks = [];
   let car = makeCar();
+  let player = makePlayer(car.x, car.y, car.angle);
+  let inCar = true;
   let state = 'menu';
   let missionIndex = 0;
   let missionPhase = 'pickup';
@@ -92,6 +96,17 @@
 
   function makeCar() {
     return { x: 660, y: 840, angle: -Math.PI / 2, speed: 0, color: '#dff45b', radius: 17, onRoad: true };
+  }
+
+  function makePlayer(x, y, angle) {
+    return {
+      x, y, angle, radius: 6, phase: 0, moving: false,
+      color: '#dff45b', skin: '#e7c39e', hair: '#2b211d', pants: '#17242d', accessory: 'bag'
+    };
+  }
+
+  function activeActor() {
+    return inCar ? car : player;
   }
 
   function readBestTime() {
@@ -228,8 +243,14 @@
         x: vertical ? road + side * offset : position,
         y: vertical ? position : road + side * offset,
         axis: vertical ? 'v' : 'h', road, side, direction,
+        angle: vertical ? (direction > 0 ? Math.PI / 2 : -Math.PI / 2) : (direction > 0 ? 0 : Math.PI),
         speed: 12 + rng() * 15, phase: rng() * core.TAU,
-        color: ['#e8d7b5', '#e76f51', '#69d9d0', '#c4b5fd'][i % 4], active: true
+        color: ['#e8d7b5', '#e76f51', '#69d9d0', '#c4b5fd'][i % 4],
+        skin: ['#e7c39e', '#c98e68', '#8d5f45', '#f0d2b4'][i % 4],
+        hair: ['#2b211d', '#6b4a2f', '#c49a55', '#171a1d'][i % 4],
+        pants: ['#26343a', '#3d4654', '#514638', '#1d2b33'][i % 4],
+        accessory: i % 5 === 0 ? 'bag' : (i % 4 === 0 ? 'hat' : null),
+        active: true
       });
     }
     return people;
@@ -238,6 +259,8 @@
   function resetGame() {
     random = core.seededRandom(1997);
     car = makeCar();
+    player = makePlayer(car.x, car.y, car.angle);
+    inCar = true;
     camera.x = car.x;
     camera.y = car.y;
     traffic = createTraffic();
@@ -295,9 +318,11 @@
     if (!won) triggerFeedback('large');
     clearControls();
     if (won) saveBestTime();
-    ui.endEyebrow.textContent = won ? 'SCHICHT / ABGESCHLOSSEN' : 'FAHRZEUG / AUSSER BETRIEB';
+    ui.endEyebrow.textContent = won ? 'SCHICHT / ABGESCHLOSSEN' : (inCar ? 'FAHRZEUG / AUSSER BETRIEB' : 'SPIELER / AUSSER BETRIEB');
     ui.endTitle.innerHTML = won ? 'STADT<br><em>GEHÖRT DIR.</em>' : 'GAME<br><em>OVER.</em>';
-    ui.endDescription.textContent = won ? 'Drei Lieferungen. Ein legendärer Wagen.' : 'Die Stadt ist hart. Dein nächster Wagen wartet schon.';
+    ui.endDescription.textContent = won
+      ? 'Drei Lieferungen. Ein legendärer Wagen.'
+      : (inCar ? 'Die Stadt ist hart. Dein nächster Wagen wartet schon.' : 'Die Stadt ist hart. Beim nächsten Mal bleibst du besser in Bewegung.');
     ui.endScore.textContent = formatScore(score);
     ui.endScreen.hidden = false;
     updateHUD();
@@ -318,11 +343,24 @@
       return;
     }
     if (state !== 'playing') return;
+    const actor = activeActor();
     const target = currentTarget();
-    if (core.distance(car.x, car.y, target.x, target.y) > 88) {
-      showToast('KEIN JOB IN REICHWEITE // FOLGE DER MARKIERUNG');
+    if (core.distance(actor.x, actor.y, target.x, target.y) <= 88) {
+      handleMissionAction();
       return;
     }
+    if (inCar) {
+      exitCar();
+      return;
+    }
+    if (core.distance(player.x, player.y, car.x, car.y) <= VEHICLE_INTERACTION_RANGE) {
+      enterCar();
+      return;
+    }
+    showToast('KEIN JOB ODER FAHRZEUG IN REICHWEITE');
+  }
+
+  function handleMissionAction() {
     if (missionPhase === 'pickup') {
       missionPhase = 'dropoff';
       score += 150;
@@ -332,6 +370,45 @@
     } else {
       completeMission();
     }
+    updateHUD();
+  }
+
+  function exitCar() {
+    if (Math.abs(car.speed) > EXIT_SPEED_LIMIT) {
+      showToast('ZUM AUSSTEIGEN ERST ANHALTEN');
+      return;
+    }
+    const positions = [1, -1].map((side) => core.vehicleExitPosition(car, side));
+    const position = positions.find((candidate) => !exitPositionBlocked(candidate));
+    if (!position) {
+      showToast('KEIN FREIER PLATZ ZUM AUSSTEIGEN');
+      return;
+    }
+    player.x = position.x;
+    player.y = position.y;
+    player.angle = car.angle;
+    player.phase = 0;
+    player.moving = false;
+    car.speed = 0;
+    inCar = false;
+    clearControls();
+    playBlip(330, 0.08);
+    showToast('AUSGESTIEGEN // WASD ZUM GEHEN // E AM AUTO ZUM EINSTEIGEN');
+    updateHUD();
+  }
+
+  function exitPositionBlocked(position) {
+    if (position.x < 25 || position.x > WORLD.width - 25 || position.y < 25 || position.y > WORLD.height - 25) return true;
+    return city.buildings.some((building) => core.circleIntersectsRect(position.x, position.y, player.radius + 1, building));
+  }
+
+  function enterCar() {
+    inCar = true;
+    car.speed = 0;
+    player.moving = false;
+    clearControls();
+    playBlip(440, 0.08);
+    showToast('EINGESTIEGEN // WASD ZUM FAHREN // E ZUM AUSSTEIGEN');
     updateHUD();
   }
 
@@ -479,6 +556,24 @@
     }
   }
 
+  function updatePlayer(dt) {
+    const next = core.steppedPerson(player, controls, dt);
+    player.x = next.x;
+    player.y = next.y;
+    player.angle = next.angle;
+    player.phase = next.phase;
+    player.moving = next.moving;
+    resolveBuildingCollisions(player);
+    const obstacles = [car, ...traffic];
+    for (const vehicle of obstacles) {
+      const collision = core.resolveCirclePair(player, vehicle, 1);
+      if (!collision) continue;
+      player.x = collision.ax;
+      player.y = collision.ay;
+      resolveBuildingCollisions(player);
+    }
+  }
+
   function updateTraffic(dt) {
     for (const vehicle of traffic) {
       if (vehicle.axis === 'v') {
@@ -509,6 +604,9 @@
         continue;
       }
       person.phase += dt * 5;
+      person.angle = person.axis === 'v'
+        ? (person.direction > 0 ? Math.PI / 2 : -Math.PI / 2)
+        : (person.direction > 0 ? 0 : Math.PI);
       if (person.axis === 'v') {
         person.y += person.direction * person.speed * dt;
         if (person.y > WORLD.height - 45 || person.y < 45) person.direction *= -1;
@@ -520,16 +618,17 @@
   }
 
   function spawnPolice() {
+    const actor = activeActor();
     const points = [];
     ROADS.vertical.forEach((x) => ROADS.horizontal.forEach((y) => {
-      const distance = core.distance(x, y, car.x, car.y);
+      const distance = core.distance(x, y, actor.x, actor.y);
       if (distance >= 340 && distance <= 820) points.push({ x, y, distance });
     }));
     points.sort((a, b) => a.distance - b.distance);
-    const fallback = ROADS.vertical.map((x) => ({ x, y: car.y }));
+    const fallback = ROADS.vertical.map((x) => ({ x, y: actor.y }));
     const candidates = points.length > 0 ? points : fallback;
     const point = candidates[Math.floor(random() * Math.min(4, candidates.length))];
-    const angle = Math.atan2(car.y - point.y, car.x - point.x);
+    const angle = Math.atan2(actor.y - point.y, actor.x - point.x);
     police.push({ x: point.x, y: point.y, angle, speed: 85, radius: 16, color: '#e8eddf', police: true, flash: 0, cooldown: 0 });
     showToast('POLIZEI IST UNTERWEGS // BLEIB IN BEWEGUNG');
   }
@@ -560,10 +659,11 @@
       const officer = police[index];
       officer.flash += dt * 8;
       officer.cooldown = Math.max(0, officer.cooldown - dt);
-      const distanceToCar = core.distance(officer.x, officer.y, car.x, car.y);
-      const lead = core.clamp(distanceToCar / 520, 0, 0.42);
-      const targetX = car.x + Math.cos(car.angle) * car.speed * lead;
-      const targetY = car.y + Math.sin(car.angle) * car.speed * lead;
+      const actor = activeActor();
+      const distanceToActor = core.distance(officer.x, officer.y, actor.x, actor.y);
+      const lead = inCar ? core.clamp(distanceToActor / 520, 0, 0.42) : 0;
+      const targetX = actor.x + (inCar ? Math.cos(car.angle) * car.speed * lead : 0);
+      const targetY = actor.y + (inCar ? Math.sin(car.angle) * car.speed * lead : 0);
       let desiredX = targetX - officer.x;
       let desiredY = targetY - officer.y;
       const desiredLength = Math.hypot(desiredX, desiredY) || 1;
@@ -597,7 +697,7 @@
       const turn = core.clamp(core.angleDifference(officer.angle, targetAngle), -turnRate * dt, turnRate * dt);
       officer.angle = core.normalizeAngle(officer.angle + turn);
       const maxSpeed = core.policeSpeedLimit(core.isOnRoad(officer.x, officer.y, ROADS));
-      const acceleration = distanceToCar < 52 ? -280 : (distanceToCar > 450 ? 230 : 195);
+      const acceleration = distanceToActor < 52 ? -280 : (distanceToActor > 450 ? 230 : 195);
       officer.speed = core.clamp(officer.speed + acceleration * dt, 0, maxSpeed);
       officer.x += Math.cos(officer.angle) * officer.speed * dt;
       officer.y += Math.sin(officer.angle) * officer.speed * dt;
@@ -615,28 +715,30 @@
         resolveBuildingCollisions(officer);
         resolveBuildingCollisions(other);
       }
-      const impact = Math.abs(officer.speed) + Math.abs(car.speed) * 0.35;
-      let collision = core.resolveCirclePair(car, officer, 0.35);
+      const impact = Math.abs(officer.speed) + (inCar ? Math.abs(car.speed) * 0.35 : 0);
+      let collision = core.resolveCirclePair(actor, officer, inCar ? 0.35 : 0.8);
       if (!collision) continue;
-      car.x = collision.ax;
-      car.y = collision.ay;
+      actor.x = collision.ax;
+      actor.y = collision.ay;
       officer.x = collision.bx;
       officer.y = collision.by;
-      resolveBuildingCollisions(car);
+      resolveBuildingCollisions(actor);
       resolveBuildingCollisions(officer);
-      collision = core.resolveCirclePair(car, officer, 0);
-      if (collision) {
-        officer.x = collision.bx;
-        officer.y = collision.by;
-        resolveBuildingCollisions(officer);
+      if (inCar) {
+        collision = core.resolveCirclePair(car, officer, 0);
+        if (collision) {
+          officer.x = collision.bx;
+          officer.y = collision.by;
+          resolveBuildingCollisions(officer);
+        }
+        car.speed *= 0.62;
       }
-      car.speed *= 0.62;
       officer.speed *= -0.22;
       if (officer.cooldown <= 0 && impact > 18) {
         officer.cooldown = 0.9;
         triggerFeedback(impact > 140 ? 'large' : 'medium');
         damagePlayer(Math.round(core.clamp(4 + impact * 0.025, 4, 12)));
-        spawnParticles(car.x, car.y, '#6ba8ff', 9);
+        spawnParticles(actor.x, actor.y, '#6ba8ff', 9);
         registerIncident('POLIZEIKONTAKT', 1);
       }
     }
@@ -676,8 +778,10 @@
 
   function updateCamera(dt) {
     const amount = 1 - Math.pow(0.001, dt);
-    camera.x = core.lerp(camera.x, car.x + Math.cos(car.angle) * Math.min(100, Math.abs(car.speed) * 0.25), amount);
-    camera.y = core.lerp(camera.y, car.y + Math.sin(car.angle) * Math.min(100, Math.abs(car.speed) * 0.25), amount);
+    const actor = activeActor();
+    const lookAhead = inCar ? Math.min(100, Math.abs(car.speed) * 0.25) : 0;
+    camera.x = core.lerp(camera.x, actor.x + Math.cos(actor.angle) * lookAhead, amount);
+    camera.y = core.lerp(camera.y, actor.y + Math.sin(actor.angle) * lookAhead, amount);
     const halfW = view.w / 2;
     const halfH = view.h / 2;
     camera.x = view.w >= WORLD.width ? WORLD.width / 2 : core.clamp(camera.x, halfW, WORLD.width - halfW);
@@ -688,7 +792,8 @@
     elapsed += dt;
     missionTime -= dt;
     if (missionTime <= 0) failMission();
-    updateCar(dt);
+    if (inCar) updateCar(dt);
+    else updatePlayer(dt);
     if (state !== 'playing') return;
     updateTraffic(dt);
     updatePedestrians(dt);
@@ -1663,7 +1768,7 @@
       VEHICLE_SPRITE_BOUNDS.w,
       VEHICLE_SPRITE_BOUNDS.h
     );
-    const braking = player && (controls.down || controls.handbrake);
+    const braking = player && inCar && (controls.down || controls.handbrake);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     [-1, 1].forEach((side) => {
@@ -1680,7 +1785,7 @@
     roundedRect(ctx, -26, -9.5, 4, 5, 1); ctx.fill();
     roundedRect(ctx, -26, 4.5, 4, 5, 1); ctx.fill();
     ctx.shadowBlur = 0;
-    if (player && (controls.left || controls.right) && Math.sin(elapsed * 12) > 0) {
+    if (player && inCar && (controls.left || controls.right) && Math.sin(elapsed * 12) > 0) {
       ctx.shadowColor = '#ffb14a';
       ctx.shadowBlur = 8;
       ctx.fillStyle = '#ffd27a';
@@ -1706,16 +1811,90 @@
 
   function drawPedestrians() {
     pedestrians.forEach((person) => {
-      if (!person.active || !visible(person.x, person.y, 30)) return;
-      const point = screenPosition(person.x, person.y);
-      const bob = Math.sin(person.phase) * 1.5;
-      ctx.fillStyle = '#050a0d77';
-      ctx.beginPath(); ctx.ellipse(point.x + 2, point.y + 5, 6, 3, 0, 0, core.TAU); ctx.fill();
-      ctx.fillStyle = person.color;
-      ctx.beginPath(); ctx.arc(point.x, point.y + bob, 4.5, 0, core.TAU); ctx.fill();
-      ctx.fillStyle = '#e7c39e';
-      ctx.beginPath(); ctx.arc(point.x, point.y - 4 + bob, 3, 0, core.TAU); ctx.fill();
+      if (person.active) drawPerson(person, false);
     });
+  }
+
+  function drawPerson(person, isPlayer) {
+    if (!visible(person.x, person.y, 30)) return;
+    const point = screenPosition(person.x, person.y);
+    const walking = isPlayer ? person.moving : true;
+    const stride = walking ? Math.sin(person.phase) * 2.1 : 0;
+    const bob = walking ? Math.abs(Math.sin(person.phase)) * 0.65 : 0;
+    const skin = person.skin || '#e7c39e';
+    const hair = person.hair || '#2b211d';
+    const pants = person.pants || '#26343a';
+    ctx.save();
+    ctx.translate(point.x, point.y);
+    ctx.fillStyle = 'rgba(5, 10, 13, 0.48)';
+    ctx.beginPath(); ctx.ellipse(1.5, 4, 7, 3.2, 0, 0, core.TAU); ctx.fill();
+    if (isPlayer) {
+      ctx.strokeStyle = 'rgba(223, 244, 91, 0.72)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, core.TAU); ctx.stroke();
+    }
+    ctx.translate(0, bob);
+    ctx.rotate(person.angle || 0);
+    ctx.lineCap = 'round';
+    const feet = [-8 + stride, -8 - stride];
+    [-1, 1].forEach((side, index) => {
+      ctx.strokeStyle = '#10181d';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-4, side * 2.4); ctx.lineTo(feet[index], side * 2.8); ctx.stroke();
+      ctx.strokeStyle = pants;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-4, side * 2.4); ctx.lineTo(feet[index], side * 2.8); ctx.stroke();
+      ctx.strokeStyle = '#0b1116';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.moveTo(feet[index] - 1, side * 2.8); ctx.lineTo(feet[index] + 2, side * 2.8); ctx.stroke();
+    });
+    [-1, 1].forEach((side) => {
+      const handX = 0.5 - stride * side * 0.65;
+      const handY = side * 6.3;
+      ctx.strokeStyle = shiftColor(person.color, -28);
+      ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(-1, side * 3.8); ctx.lineTo(handX, handY); ctx.stroke();
+      ctx.fillStyle = skin;
+      ctx.beginPath(); ctx.arc(handX, handY, 1.45, 0, core.TAU); ctx.fill();
+    });
+    if (person.accessory === 'bag') {
+      ctx.strokeStyle = '#6b4a2f';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-3, -3.5); ctx.lineTo(1, 5); ctx.stroke();
+      ctx.fillStyle = '#8a6542';
+      roundedRect(ctx, -4.5, 4, 5, 4, 1); ctx.fill();
+      ctx.strokeStyle = '#b08a5a';
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+    }
+    const shirt = ctx.createLinearGradient(0, -5, 0, 5);
+    shirt.addColorStop(0, shiftColor(person.color, 30));
+    shirt.addColorStop(0.48, person.color);
+    shirt.addColorStop(1, shiftColor(person.color, -34));
+    ctx.fillStyle = '#101a20';
+    roundedRect(ctx, -5.8, -5, 10.8, 10, 2.5); ctx.fill();
+    ctx.fillStyle = shirt;
+    roundedRect(ctx, -5, -4.4, 9.5, 8.8, 2.2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 0.65;
+    ctx.beginPath(); ctx.moveTo(-3.5, 0); ctx.lineTo(2.5, 0); ctx.stroke();
+    ctx.strokeStyle = 'rgba(5, 12, 16, 0.35)';
+    ctx.beginPath(); ctx.moveTo(-1, -4); ctx.lineTo(-1, 4); ctx.stroke();
+    ctx.fillStyle = hair;
+    ctx.beginPath(); ctx.arc(4, 0, 3.7, 0, core.TAU); ctx.fill();
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(5, 0, 2.65, 0, core.TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(7.1, 0, 1.05, 0, core.TAU); ctx.fill();
+    ctx.fillStyle = hair;
+    ctx.beginPath(); ctx.arc(3.25, 0, 2.25, Math.PI / 2, Math.PI * 1.5); ctx.fill();
+    if (person.accessory === 'hat') {
+      ctx.fillStyle = shiftColor(person.color, -45);
+      ctx.beginPath(); ctx.arc(4, 0, 3.75, 0, core.TAU); ctx.fill();
+      roundedRect(ctx, 5, -3.4, 3, 6.8, 1.2); ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.fillRect(3, -2.8, 1, 5.6);
+    }
+    ctx.restore();
   }
 
   function drawMissionMarker() {
@@ -1766,7 +1945,8 @@
       ctx.font = '9px Courier New';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffb08d';
-      ctx.fillText(`${Math.round(core.distance(car.x, car.y, target.x, target.y) / 10)} M`, indicator.x, indicator.y + 25);
+      const actor = activeActor();
+      ctx.fillText(`${Math.round(core.distance(actor.x, actor.y, target.x, target.y) / 10)} M`, indicator.x, indicator.y + 25);
     }
   }
 
@@ -1790,7 +1970,7 @@
   }
 
   function drawSpeedEffects() {
-    if (reducedMotion || state !== 'playing' || Math.abs(car.speed) < 220) return;
+    if (reducedMotion || state !== 'playing' || !inCar || Math.abs(car.speed) < 220) return;
     const alpha = core.clamp((Math.abs(car.speed) - 220) / 180, 0, 1) * 0.12;
     ctx.save();
     ctx.strokeStyle = `rgba(210, 235, 255, ${alpha})`;
@@ -1849,12 +2029,13 @@
     drawSkidMarks();
     traffic.forEach((vehicle) => drawHeadlights(vehicle));
     police.forEach((officer) => drawHeadlights(officer));
-    drawHeadlights(car, true);
+    if (inCar) drawHeadlights(car, true);
     drawMissionMarker();
     drawPedestrians();
     traffic.forEach((vehicle) => drawVehicle(vehicle));
     police.forEach((officer) => drawVehicle(officer));
     drawVehicle(car, true);
+    if (!inCar) drawPerson(player, true);
     drawParticles();
     ctx.restore();
     drawSpeedEffects();
@@ -1893,10 +2074,16 @@
       mctx.fillStyle = '#6ba8ff';
       mctx.beginPath(); mctx.arc(mapX(officer.x), mapY(officer.y), 4, 0, core.TAU); mctx.fill();
     });
+    if (!inCar) {
+      mctx.fillStyle = '#dff45b';
+      mctx.fillRect(mapX(car.x) - 4, mapY(car.y) - 4, 8, 8);
+    }
+    const actor = activeActor();
     mctx.save();
-    mctx.translate(mapX(car.x), mapY(car.y));
-    mctx.rotate(car.angle);
-    mctx.fillStyle = '#dff45b';
+    mctx.translate(mapX(actor.x), mapY(actor.y));
+    mctx.rotate(actor.angle);
+    if (!inCar) mctx.scale(0.75, 0.75);
+    mctx.fillStyle = inCar ? '#dff45b' : '#f4f7ee';
     mctx.beginPath(); mctx.moveTo(11, 0); mctx.lineTo(-7, -6); mctx.lineTo(-4, 0); mctx.lineTo(-7, 6); mctx.closePath(); mctx.fill();
     mctx.restore();
     mctx.strokeStyle = '#54666a';
@@ -1907,10 +2094,13 @@
   function updateHUD() {
     const mission = currentMission();
     const target = currentTarget();
-    const targetDistance = core.distance(car.x, car.y, target.x, target.y);
+    const actor = activeActor();
+    const targetDistance = core.distance(actor.x, actor.y, target.x, target.y);
     const speed = Math.round(Math.abs(car.speed) * 0.55);
-    ui.speedValue.textContent = String(speed).padStart(3, '0');
-    ui.gearValue.textContent = car.speed < -3 ? 'R' : (Math.abs(car.speed) < 3 ? 'N' : 'D');
+    ui.speedValue.textContent = inCar ? String(speed).padStart(3, '0') : '---';
+    ui.speedUnit.textContent = inCar ? 'KM/H' : 'MODUS';
+    ui.gearValue.textContent = inCar ? (car.speed < -3 ? 'R' : (Math.abs(car.speed) < 3 ? 'N' : 'D')) : 'F';
+    ui.healthLabel.textContent = inCar ? 'FAHRZEUG' : 'GESUNDHEIT';
     ui.healthValue.textContent = `${Math.ceil(health)}%`;
     ui.healthBar.style.width = `${health}%`;
     ui.healthBar.style.background = health < 30 ? '#ff6445' : '#dff45b';
@@ -1935,20 +2125,28 @@
     ui.missionProgress.style.width = `${progress}%`;
     ui.districtName.textContent = getDistrict();
     ui.clockValue.textContent = getClock();
-    ui.mapCoordinate.textContent = `X ${String(Math.round(car.x)).padStart(4, '0')} / Y ${String(Math.round(car.y)).padStart(4, '0')}`;
+    ui.mapCoordinate.textContent = `X ${String(Math.round(actor.x)).padStart(4, '0')} / Y ${String(Math.round(actor.y)).padStart(4, '0')}`;
     [...ui.wantedStars.children].forEach((star, index) => star.classList.toggle('active', index < wanted));
     ui.wantedStars.setAttribute('aria-label', `Fahndungslevel ${wanted}`);
     const nearTarget = targetDistance < 88 && state === 'playing';
-    ui.interactionPrompt.hidden = !nearTarget;
-    ui.interactionText.textContent = missionPhase === 'pickup' ? 'PAKET AUFNEHMEN' : 'ZIEL ERREICHT / JOB ABSCHLIESSEN';
+    const nearCar = !inCar && core.distance(player.x, player.y, car.x, car.y) <= VEHICLE_INTERACTION_RANGE;
+    const canExit = inCar && Math.abs(car.speed) <= EXIT_SPEED_LIMIT;
+    ui.interactionPrompt.hidden = !nearTarget && !(state === 'playing' && (nearCar || canExit));
+    if (nearTarget) ui.interactionText.textContent = missionPhase === 'pickup' ? 'PAKET AUFNEHMEN' : 'ZIEL ERREICHT / JOB ABSCHLIESSEN';
+    else if (nearCar) ui.interactionText.textContent = 'EINSTEIGEN';
+    else if (canExit && state === 'playing') ui.interactionText.textContent = 'AUSSTEIGEN';
     if (state === 'menu') ui.missionHint.textContent = 'BEREIT FÜR DEINE ERSTE FAHRT';
     else if (state === 'paused') ui.missionHint.textContent = 'PAUSE // DIE STADT WARTET';
     else if (state === 'won') ui.missionHint.textContent = 'ALLE JOBS ABGESCHLOSSEN';
-    else if (state === 'gameover') ui.missionHint.textContent = 'FAHRZEUG AUSSER BETRIEB';
+    else if (state === 'gameover') ui.missionHint.textContent = inCar ? 'FAHRZEUG AUSSER BETRIEB' : 'SPIELER AUSSER BETRIEB';
     else if (nearTarget) ui.missionHint.textContent = `E DRÜCKEN // ${missionPhase === 'pickup' ? 'AUFNEHMEN' : 'ABLIEFERN'}`;
+    else if (nearCar) ui.missionHint.textContent = 'E DRÜCKEN // EINSTEIGEN';
+    else if (canExit) ui.missionHint.textContent = 'E DRÜCKEN // AUSSTEIGEN';
     else ui.missionHint.textContent = `${missionPhase === 'pickup' ? 'ABHOLUNG' : 'ZIEL'} // ${target.label} // ${Math.round(targetDistance / 10)} M`;
-    ui.statusText.innerHTML = `<i></i> ${state === 'playing' ? (car.onRoad ? 'AUF DER STRASSE' : 'OFFROAD') : state.toUpperCase()}`;
+    const status = state === 'playing' ? (inCar ? (car.onRoad ? 'AUF DER STRASSE' : 'OFFROAD') : 'ZU FUSS') : state.toUpperCase();
+    ui.statusText.innerHTML = `<i></i> ${status}`;
     const tips = [
+      'Halte zum Aussteigen an und drücke E. Mit WASD gehst du zu Fuß, am Auto steigst du wieder ein.',
       'Halte die Handbremse im Drift gedrückt. Auf Gras verlierst du Geschwindigkeit.',
       'Die gelbe Markierung zeigt immer zum aktuellen Job. Die Minimap zeigt den kürzesten Überblick.',
       'Bei Fahndung verschwinden die Streifen nach einigen ruhigen Sekunden wieder.'
@@ -1957,10 +2155,11 @@
   }
 
   function getDistrict() {
-    if (car.y < 500 && car.x > 1500) return 'CLOUD NINE';
-    if (car.y > 1250 && car.x < 800) return 'SOUTH DOCKS';
-    if (car.x > 1500) return 'NEON DISTRICT';
-    if (car.x < 800) return 'HARBOR';
+    const actor = activeActor();
+    if (actor.y < 500 && actor.x > 1500) return 'CLOUD NINE';
+    if (actor.y > 1250 && actor.x < 800) return 'SOUTH DOCKS';
+    if (actor.x > 1500) return 'NEON DISTRICT';
+    if (actor.x < 800) return 'HARBOR';
     return 'DOWNTOWN';
   }
 
@@ -1995,7 +2194,7 @@
 
   function updateAudio() {
     if (!audio) return;
-    const active = soundEnabled && state === 'playing';
+    const active = soundEnabled && state === 'playing' && inCar;
     const volume = active ? 0.012 + Math.min(0.025, Math.abs(car.speed) / 10000) : 0;
     audio.gain.gain.setTargetAtTime(volume, audio.ctx.currentTime, 0.08);
     audio.oscillator.frequency.setTargetAtTime(42 + Math.abs(car.speed) * 0.32, audio.ctx.currentTime, 0.05);

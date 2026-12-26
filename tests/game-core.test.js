@@ -66,6 +66,26 @@ test('steppedCar accelerates and steers in the expected direction', () => {
   assert.ok(left.angle < 0);
 });
 
+test('steppedPerson normalizes diagonal movement and animates only while walking', () => {
+  const person = { x: 50, y: 60, angle: 0, phase: 0 };
+  const step = core.steppedPerson(person, { up: true, right: true }, 0.5, 100);
+  assert.ok(Math.abs(core.distance(person.x, person.y, step.x, step.y) - 50) < 0.00001);
+  assert.ok(Math.abs(step.angle + Math.PI / 4) < 0.00001);
+  assert.equal(step.phase, 5);
+  assert.equal(step.moving, true);
+  const idle = core.steppedPerson(step, {}, 0.5, 100);
+  assert.deepEqual(idle, { x: step.x, y: step.y, angle: step.angle, phase: step.phase, moving: false });
+});
+
+test('vehicleExitPosition places the player on either side relative to the car', () => {
+  const car = { x: 100, y: 200, angle: 0 };
+  assert.deepEqual(core.vehicleExitPosition(car, 1), { x: 100, y: 170 });
+  assert.deepEqual(core.vehicleExitPosition(car, -1), { x: 100, y: 230 });
+  const facingUp = core.vehicleExitPosition({ ...car, angle: -Math.PI / 2 }, 1);
+  assert.ok(Math.abs(facingUp.x - 70) < 0.00001);
+  assert.ok(Math.abs(facingUp.y - 200) < 0.00001);
+});
+
 test('off-road driving limits speed and handbrake slows the car', () => {
   const car = { x: 350, y: 350, angle: 0, speed: 300 };
   const offRoad = core.steppedCar(car, {}, 0.1, roads);
