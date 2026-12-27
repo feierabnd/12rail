@@ -1,9 +1,10 @@
-const CACHE_NAME = 'city-heat-v11';
+const CACHE_NAME = 'city-heat-v12';
 const BASE_URL = new URL('./', self.registration.scope);
 const STATIC_ASSETS = [
   '',
   'index.html',
   'style.css',
+  'nordhausen-map.js',
   'game-core.js',
   'game.js',
   'manifest.json'

@@ -30,10 +30,82 @@
     return Math.hypot(ax - bx, ay - by);
   }
 
+  function distanceToSegmentSquared(px, py, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared === 0) return (px - ax) ** 2 + (py - ay) ** 2;
+    const amount = clamp(((px - ax) * dx + (py - ay) * dy) / lengthSquared, 0, 1);
+    const x = ax + amount * dx;
+    const y = ay + amount * dy;
+    return (px - x) ** 2 + (py - y) ** 2;
+  }
+
   function isOnRoad(x, y, roads) {
+    if (roads.segments) {
+      return roads.segments.some((road) => {
+        const half = (road.width || roads.width || 30) / 2;
+        if (road.bbox && (x < road.bbox[0] - half || x > road.bbox[2] + half || y < road.bbox[1] - half || y > road.bbox[3] + half)) return false;
+        const points = road.points;
+        for (let index = 0; index < points.length - 1; index += 1) {
+          const start = points[index];
+          const end = points[index + 1];
+          if (distanceToSegmentSquared(x, y, start[0], start[1], end[0], end[1]) <= half * half) return true;
+        }
+        return false;
+      });
+    }
     const half = roads.width / 2;
     return roads.vertical.some((roadX) => Math.abs(x - roadX) <= half) ||
       roads.horizontal.some((roadY) => Math.abs(y - roadY) <= half);
+  }
+
+  function measureRoad(points) {
+    const cumulative = [0];
+    let length = 0;
+    for (let index = 0; index < points.length - 1; index += 1) {
+      length += distance(points[index][0], points[index][1], points[index + 1][0], points[index + 1][1]);
+      cumulative.push(length);
+    }
+    return { cumulative, length };
+  }
+
+  function pointAlongRoad(road, offset) {
+    const points = road.points;
+    const metrics = road.cumulative ? road : measureRoad(points);
+    if (metrics.length === 0) return { x: points[0][0], y: points[0][1], angle: 0, segmentIndex: 0 };
+    const safeOffset = clamp(offset, 0, metrics.length);
+    let low = 0;
+    let high = metrics.cumulative.length - 1;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (metrics.cumulative[middle] <= safeOffset) low = middle;
+      else high = middle - 1;
+    }
+    const segmentIndex = Math.min(low, points.length - 2);
+    const start = points[segmentIndex];
+    const end = points[segmentIndex + 1];
+    const segmentLength = metrics.cumulative[segmentIndex + 1] - metrics.cumulative[segmentIndex];
+    const amount = segmentLength > 0 ? (safeOffset - metrics.cumulative[segmentIndex]) / segmentLength : 0;
+    return {
+      x: lerp(start[0], end[0], amount),
+      y: lerp(start[1], end[1], amount),
+      angle: Math.atan2(end[1] - start[1], end[0] - start[0]),
+      segmentIndex
+    };
+  }
+
+  function advanceRoadOffset(road, offset, direction, amount) {
+    let nextOffset = offset + direction * amount;
+    let nextDirection = direction;
+    if (nextOffset > road.length) {
+      nextOffset = road.length * 2 - nextOffset;
+      nextDirection *= -1;
+    } else if (nextOffset < 0) {
+      nextOffset = -nextOffset;
+      nextDirection *= -1;
+    }
+    return { offset: clamp(nextOffset, 0, road.length), direction: nextDirection };
   }
 
   function circleIntersectsRect(x, y, radius, rect) {
@@ -221,7 +293,11 @@
     normalizeAngle,
     angleDifference,
     distance,
+    distanceToSegmentSquared,
     isOnRoad,
+    measureRoad,
+    pointAlongRoad,
+    advanceRoadOffset,
     circleIntersectsRect,
     resolveCircleRect,
     resolveCirclePair,
