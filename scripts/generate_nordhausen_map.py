@@ -13,8 +13,9 @@ NORTH = 51.5187
 EAST = 10.8214
 CENTER_LAT = 51.5051574
 CENTER_LON = 10.7925317
-WORLD_WIDTH = 2400
-WORLD_HEIGHT = 1800
+MAP_ZOOM = 2.0
+WORLD_WIDTH = round(2400 * MAP_ZOOM)
+WORLD_HEIGHT = round(1800 * MAP_ZOOM)
 METERS_PER_LAT = 110540
 METERS_PER_LON = 111320 * math.cos(math.radians(CENTER_LAT))
 SCALE = min(
@@ -148,7 +149,7 @@ def projected_geometry(element, tolerance=0.7):
     if len(geographic) < 2:
         return []
     projected = [project(lon, lat) for lon, lat in geographic]
-    return clean_points(simplify(projected, tolerance))
+    return clean_points(simplify(projected, tolerance * MAP_ZOOM))
 
 
 def bounds(points):
@@ -167,7 +168,7 @@ def line_record(element, points, width):
         'id': element['id'],
         'name': tags.get('name', ''),
         'highway': tags.get('highway', tags.get('railway', tags.get('waterway', ''))),
-        'width': width,
+        'width': round(width * MAP_ZOOM, 1),
         'points': points,
         'bbox': bounds(points),
         'length': round(line_length(points), 1),
@@ -231,7 +232,7 @@ def build_map(osm):
                 'id': element['id'],
                 'x': round(clamp(x, 0, WORLD_WIDTH), 1),
                 'y': round(clamp(y, 0, WORLD_HEIGHT), 1),
-                'size': 5 + element['id'] % 5,
+                'size': round((5 + element['id'] % 5) * MAP_ZOOM, 1),
             })
             continue
         if element['type'] != 'way':
@@ -239,7 +240,7 @@ def build_map(osm):
         highway = tags.get('highway')
         if highway in ROAD_WIDTHS:
             points = projected_geometry(element, 0.65)
-            if len(points) >= 2 and line_length(points) >= 8:
+            if len(points) >= 2 and line_length(points) >= 8 * MAP_ZOOM:
                 roads.append(line_record(element, points, ROAD_WIDTHS[highway]))
             continue
         if 'building' in tags and tags['building'] != 'no':
@@ -247,14 +248,14 @@ def build_map(osm):
             if len(points) < 3:
                 continue
             building = polygon_record(element, points)
-            if building['w'] * building['h'] >= 12 and building['w'] >= 2 and building['h'] >= 2:
+            if building['w'] * building['h'] >= 12 * MAP_ZOOM ** 2 and building['w'] >= 2 * MAP_ZOOM and building['h'] >= 2 * MAP_ZOOM:
                 buildings.append(building)
             continue
         if tags.get('leisure') in {'park', 'playground', 'pitch', 'garden'}:
             points = projected_geometry(element, 0.8)
             if len(points) >= 3:
                 park = polygon_record(element, points)
-                if park['w'] * park['h'] >= 30:
+                if park['w'] * park['h'] >= 30 * MAP_ZOOM ** 2:
                     parks.append(park)
             continue
         if tags.get('natural') == 'water':
@@ -300,6 +301,7 @@ def build_map(osm):
         'width': WORLD_WIDTH,
         'height': WORLD_HEIGHT,
         'scale': round(SCALE, 6),
+        'zoom': MAP_ZOOM,
         'attribution': '© OpenStreetMap contributors',
         'license': 'ODbL 1.0',
         'copyrightUrl': 'https://www.openstreetmap.org/copyright',
@@ -347,7 +349,7 @@ def main():
         f"Nordhausen: {len(data['roads'])} roads, {len(data['buildings'])} buildings, "
         f"{len(data['parks'])} parks, {len(data['railways'])} railways, {len(data['trees'])} trees"
     )
-    print(f'Scale: {data["scale"]} game units per meter; output: {args.output}')
+    print(f'Scale: {data["scale"]} game units per meter; zoom: {data["zoom"]}×; output: {args.output}')
     for key, place in data['places'].items():
         print(f'{key}: road {place["roadId"]}, access distance {place["accessDistance"]}')
 

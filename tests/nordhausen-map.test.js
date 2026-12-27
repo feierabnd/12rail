@@ -1,9 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const core = require('../public/game-core.js');
 const map = require('../public/nordhausen-map.js');
+const gameSource = fs.readFileSync(`${__dirname}/../public/game.js`, 'utf8');
 
-const roads = { width: 30, segments: map.roads };
+const roads = { width: 30 * map.zoom, segments: map.roads };
 
 function assertPointInWorld(point) {
   assert.equal(point.length, 2);
@@ -38,6 +40,29 @@ test('projected roads have valid geometries, widths and bounds', () => {
   });
 });
 
+test('map zoom gives every road room for the existing car dimensions', () => {
+  assert.equal(map.zoom, 2);
+  assert.equal(map.width, 4800);
+  assert.equal(map.height, 3600);
+  const narrowestRoad = Math.min(...map.roads.map((road) => road.width));
+  assert.ok(narrowestRoad >= 52, `Narrowest road: ${narrowestRoad}`);
+});
+
+test('road surfaces cover building overlaps and have collision priority', () => {
+  const layerStart = gameSource.indexOf('  function buildCityLayer() {');
+  const layerEnd = gameSource.indexOf('  function paintGround', layerStart);
+  const layer = gameSource.slice(layerStart, layerEnd);
+  assert.ok(layer.indexOf('city.buildings.forEach') < layer.indexOf('drawRoads(layer)'));
+  const collisionStart = gameSource.indexOf('  function resolveBuildingCollisions(vehicle) {');
+  const collisionEnd = gameSource.indexOf('  function updateCar', collisionStart);
+  const collision = gameSource.slice(collisionStart, collisionEnd);
+  assert.ok(collision.includes('core.isOnRoad(vehicle.x, vehicle.y, ROADS) ? [] : nearbyBuildings'));
+  const minimapStart = gameSource.indexOf('  function buildMinimapLayer() {');
+  const minimapEnd = gameSource.indexOf('  function drawMinimap()', minimapStart);
+  const minimap = gameSource.slice(minimapStart, minimapEnd);
+  assert.ok(minimap.indexOf('city.buildings.forEach') < minimap.indexOf('ROADS.segments.forEach'));
+});
+
 test('building and park polygons stay inside the playable world', () => {
   assert.ok(map.buildings.length > 1000);
   for (const feature of [...map.buildings, ...map.parks, ...map.water]) {
@@ -56,7 +81,7 @@ test('spawn and every mission access point are on a real road', () => {
   for (const key of ['bahnhof', 'theater', 'klinikum', 'hochschule', 'ifa', 'rathaus']) {
     const place = map.places[key];
     assert.equal(core.isOnRoad(place.x, place.y, roads), true, key);
-    assert.ok(place.accessDistance <= 88, `${key} access distance ${place.accessDistance}`);
+    assert.ok(place.accessDistance <= 88 * map.zoom, `${key} access distance ${place.accessDistance}`);
     assert.ok(place.x >= 0 && place.x <= map.width);
     assert.ok(place.y >= 0 && place.y <= map.height);
   }

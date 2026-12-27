@@ -5,6 +5,8 @@
   const mapData = window.NORDHAUSEN_MAP;
   const canvas = document.getElementById('gameCanvas');
   if (!core || !mapData || !canvas) return;
+  const MAP_ZOOM = mapData.zoom || 1;
+  const MISSION_INTERACTION_RANGE = 88 * MAP_ZOOM;
 
   const ctx = canvas.getContext('2d');
   const minimap = document.getElementById('minimap');
@@ -24,8 +26,8 @@
   const WORLD = { width: mapData.width, height: mapData.height };
   const CAMERA_ZOOM = 1.15;
   const ROADS = {
-    width: 30,
-    sidewalk: 10,
+    width: 30 * MAP_ZOOM,
+    sidewalk: 12 * MAP_ZOOM,
     segments: mapData.roads.map((road) => ({ ...road, ...core.measureRoad(road.points) }))
   };
   const missionPlace = (key) => {
@@ -56,7 +58,7 @@
   const VEHICLE_INTERACTION_RANGE = 52;
   const EXIT_SPEED_LIMIT = 25;
   const BUILDING_COLORS = ['#34434b', '#3e4b50', '#414b55', '#2e3d47', '#4b4c4b', '#354b50'];
-  const BUILDING_GRID_SIZE = 160;
+  const BUILDING_GRID_SIZE = 160 * MAP_ZOOM;
   const controls = Object.create(null);
   const view = { w: 1280, h: 720, dpr: 1 };
   const camera = { x: mapData.spawn.x, y: mapData.spawn.y };
@@ -372,7 +374,7 @@
     if (state !== 'playing') return;
     const actor = activeActor();
     const target = currentTarget();
-    if (core.distance(actor.x, actor.y, target.x, target.y) <= 88) {
+    if (core.distance(actor.x, actor.y, target.x, target.y) <= MISSION_INTERACTION_RANGE) {
       handleMissionAction();
       return;
     }
@@ -426,6 +428,7 @@
 
   function exitPositionBlocked(position) {
     if (position.x < 25 || position.x > WORLD.width - 25 || position.y < 25 || position.y > WORLD.height - 25) return true;
+    if (core.isOnRoad(position.x, position.y, ROADS)) return false;
     return [...nearbyBuildings(position.x, position.y, player.radius + 1)].some((building) => core.circleIntersectsRect(position.x, position.y, player.radius + 1, building));
   }
 
@@ -507,7 +510,7 @@
 
   function resolveBuildingCollisions(vehicle) {
     let hit = false;
-    const buildings = nearbyBuildings(vehicle.x, vehicle.y, vehicle.radius * 2);
+    const buildings = core.isOnRoad(vehicle.x, vehicle.y, ROADS) ? [] : nearbyBuildings(vehicle.x, vehicle.y, vehicle.radius * 2);
     for (let pass = 0; pass < 2; pass += 1) {
       for (const building of buildings) {
         const resolution = core.resolveCircleRect(vehicle.x, vehicle.y, vehicle.radius, building);
@@ -689,7 +692,7 @@
       const lookAhead = 32 + officer.speed * 0.2;
       const aheadX = officer.x + Math.cos(officer.angle) * lookAhead;
       const aheadY = officer.y + Math.sin(officer.angle) * lookAhead;
-      for (const building of nearbyBuildings(aheadX, aheadY, officer.radius + 9)) {
+      for (const building of core.isOnRoad(aheadX, aheadY, ROADS) ? [] : nearbyBuildings(aheadX, aheadY, officer.radius + 9)) {
         if (!core.circleIntersectsRect(aheadX, aheadY, officer.radius + 9, building)) continue;
         const nearestX = core.clamp(aheadX, building.x, building.x + building.w);
         const nearestY = core.clamp(aheadY, building.y, building.y + building.h);
@@ -893,12 +896,12 @@
     city.parks.forEach((park) => drawPark(park, layer));
     drawWaterAreas(layer);
     drawWaterways(layer);
+    city.buildings.forEach((building) => drawBuilding(building, layer));
+    drawNeonBoards(layer);
     drawRailways(layer);
     drawRoads(layer);
-    city.buildings.forEach((building) => drawBuilding(building, layer));
     city.trees.forEach((tree) => drawTree(tree, layer));
     drawStreetLights(layer);
-    drawNeonBoards(layer);
     drawDistrictLabels(layer);
     layer.strokeStyle = '#718078';
     layer.lineWidth = 5;
@@ -1062,7 +1065,7 @@
     roads.forEach((road) => {
       traceLine(context, road.points);
       context.strokeStyle = '#596563';
-      context.lineWidth = road.width + 12;
+      context.lineWidth = road.width + ROADS.sidewalk;
       context.stroke();
     });
     roads.forEach((road) => {
@@ -2135,15 +2138,18 @@
       context.fillStyle = '#24505c';
       context.fill();
     });
+    context.fillStyle = '#53615d';
+    city.buildings.forEach((building) => {
+      tracePolygon(context, building.points);
+      context.fill();
+    });
     context.strokeStyle = '#3c4b4d';
     ROADS.segments.forEach((road) => {
       traceLine(context, road.points);
-      context.lineWidth = Math.max(8, road.width);
+      context.lineWidth = Math.max(8 * MAP_ZOOM, road.width);
       context.stroke();
     });
     context.restore();
-    context.fillStyle = '#53615d';
-    city.buildings.forEach((building) => context.fillRect(ox + building.x * scale, oy + building.y * scale, Math.max(0.5, building.w * scale), Math.max(0.5, building.h * scale)));
     context.strokeStyle = '#54666a';
     context.lineWidth = 2;
     context.strokeRect(1, 1, w - 2, h - 2);
@@ -2226,7 +2232,7 @@
     ui.mapCoordinate.textContent = `X ${String(Math.round(actor.x)).padStart(4, '0')} / Y ${String(Math.round(actor.y)).padStart(4, '0')}`;
     [...ui.wantedStars.children].forEach((star, index) => star.classList.toggle('active', index < wanted));
     ui.wantedStars.setAttribute('aria-label', `Fahndungslevel ${wanted}`);
-    const nearTarget = targetDistance < 88 && state === 'playing';
+    const nearTarget = targetDistance < MISSION_INTERACTION_RANGE && state === 'playing';
     const nearCar = !inCar && core.distance(player.x, player.y, car.x, car.y) <= VEHICLE_INTERACTION_RANGE;
     const canExit = inCar && Math.abs(car.speed) <= EXIT_SPEED_LIMIT;
     ui.interactionPrompt.hidden = !nearTarget && !(state === 'playing' && (nearCar || canExit));
