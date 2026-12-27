@@ -5,8 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check public/game-core.js && node --check public/game.js && node --check public/game3d.js && node --check public/sw.js",
-    "test": "node --test tests/game-core.test.js"
+    "map:update": "python3 scripts/generate_nordhausen_map.py",
+    "check": "node --check server.js && node --check public/nordhausen-map.js && node --check public/game-core.js && node --check public/game.js && node --check public/game3d.js && node --check public/sw.js",
+    "test": "node --test tests/game-core.test.js tests/nordhausen-map.test.js"
   },
   "keywords": [
     "game",

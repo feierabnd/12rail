@@ -2,8 +2,9 @@
   'use strict';
 
   const core = window.CityHeatCore;
+  const mapData = window.NORDHAUSEN_MAP;
   const canvas = document.getElementById('gameCanvas');
-  if (!core || !canvas) return;
+  if (!core || !mapData || !canvas) return;
 
   const ctx = canvas.getContext('2d');
   const minimap = document.getElementById('minimap');
@@ -20,38 +21,48 @@
     'endTitle', 'endDescription', 'endScore', 'gameFrame'
   ].forEach((id) => { ui[id] = document.getElementById(id); });
 
-  const WORLD = { width: 2400, height: 1800 };
+  const WORLD = { width: mapData.width, height: mapData.height };
   const CAMERA_ZOOM = 1.15;
-  const ROADS = { vertical: [180, 660, 1140, 1620, 2100], horizontal: [180, 620, 1060, 1500], width: 116, sidewalk: 25 };
+  const ROADS = {
+    width: 30,
+    sidewalk: 10,
+    segments: mapData.roads.map((road) => ({ ...road, ...core.measureRoad(road.points) }))
+  };
+  const missionPlace = (key) => {
+    const place = mapData.places[key];
+    return { x: place.x, y: place.y, label: place.label };
+  };
   const MISSIONS = [
     {
-      title: 'NACHTSCHICHT', kicker: 'LIEFERUNG / PRIORITÄT', icon: '↗', reward: 500, time: 100,
-      description: 'Hol das Paket am Hafenlager und bring es sicher zum Neon Motel.',
-      pickup: { x: 1140, y: 620, label: 'HAFENLAGER' },
-      dropoff: { x: 2100, y: 1500, label: 'NEON MOTEL' }
+      title: 'NACHTSCHICHT', kicker: 'LIEFERUNG / PRIORITÄT', icon: '↗', reward: 500, time: 120,
+      description: 'Hol das Paket am Bahnhof Nordhausen und bring es sicher zum Theater.',
+      pickup: missionPlace('bahnhof'),
+      dropoff: missionPlace('theater')
     },
     {
-      title: 'GOLDENE STUNDE', kicker: 'EXPRESS / KEIN DETOUR', icon: 'ϟ', reward: 750, time: 95,
-      description: 'Ein Fahrgast wartet im Cloud Nine Tower. Bring ihn zur Union Station.',
-      pickup: { x: 2100, y: 180, label: 'CLOUD NINE TOWER' },
-      dropoff: { x: 180, y: 1060, label: 'UNION STATION' }
+      title: 'GOLDENE STUNDE', kicker: 'EXPRESS / KEIN DETOUR', icon: 'ϟ', reward: 750, time: 120,
+      description: 'Ein Fahrgast wartet am Südharz Klinikum. Bring ihn zur Hochschule Nordhausen.',
+      pickup: missionPlace('klinikum'),
+      dropoff: missionPlace('hochschule')
     },
     {
-      title: 'LETZTE FAHRT', kicker: 'SONDERAUFTRAG / NACHT', icon: '★', reward: 1000, time: 90,
-      description: 'Das letzte Paket liegt in Dock 09. City Hall wartet auf deine Ankunft.',
-      pickup: { x: 180, y: 1500, label: 'DOCK 09' },
-      dropoff: { x: 1620, y: 180, label: 'CITY HALL' }
+      title: 'LETZTE FAHRT', kicker: 'SONDERAUFTRAG / NACHT', icon: '★', reward: 1000, time: 110,
+      description: 'Das letzte Paket liegt im IFA-Museum. Das Rathaus am Kornmarkt wartet.',
+      pickup: missionPlace('ifa'),
+      dropoff: missionPlace('rathaus')
     }
   ];
   const CAR_COLORS = ['#e76f51', '#69d9d0', '#e9c46a', '#8ecae6', '#b79ced', '#e8eddf', '#ef8354'];
   const VEHICLE_INTERACTION_RANGE = 52;
   const EXIT_SPEED_LIMIT = 25;
   const BUILDING_COLORS = ['#34434b', '#3e4b50', '#414b55', '#2e3d47', '#4b4c4b', '#354b50'];
+  const BUILDING_GRID_SIZE = 160;
   const controls = Object.create(null);
   const view = { w: 1280, h: 720, dpr: 1 };
-  const camera = { x: 660, y: 840 };
+  const camera = { x: mapData.spawn.x, y: mapData.spawn.y };
   let city;
   let cityLayer;
+  let minimapLayer;
   const vehicleSprites = new Map();
   const VEHICLE_SPRITE_BOUNDS = { x: -35, y: -24, w: 70, h: 48 };
   const VEHICLE_SPRITE_SCALE = 4;
@@ -95,7 +106,7 @@
   let random = core.seededRandom(1997);
 
   function makeCar() {
-    return { x: 660, y: 840, angle: -Math.PI / 2, speed: 0, color: '#dff45b', radius: 17, onRoad: true };
+    return { x: mapData.spawn.x, y: mapData.spawn.y, angle: mapData.spawn.angle, speed: 0, color: '#dff45b', radius: 17, onRoad: true };
   }
 
   function makePlayer(x, y, angle) {
@@ -126,124 +137,138 @@
   }
 
   function buildCity() {
-    const rng = core.seededRandom(1997);
-    const buildings = [];
-    const blocks = [];
-    const parks = [];
-    const trees = [];
-    const lights = [];
-    for (let i = 0; i < ROADS.vertical.length - 1; i += 1) {
-      for (let j = 0; j < ROADS.horizontal.length - 1; j += 1) {
-        const left = ROADS.vertical[i] + ROADS.width / 2 + ROADS.sidewalk;
-        const right = ROADS.vertical[i + 1] - ROADS.width / 2 - ROADS.sidewalk;
-        const top = ROADS.horizontal[j] + ROADS.width / 2 + ROADS.sidewalk;
-        const bottom = ROADS.horizontal[j + 1] - ROADS.width / 2 - ROADS.sidewalk;
-        const block = { x: left - 9, y: top - 9, w: right - left + 18, h: bottom - top + 18 };
-        blocks.push(block);
-        const gap = 13;
-        const lotW = (right - left - gap) / 2;
-        const lotH = (bottom - top - gap) / 2;
-        for (let row = 0; row < 2; row += 1) {
-          for (let col = 0; col < 2; col += 1) {
-            const lot = { x: left + col * (lotW + gap), y: top + row * (lotH + gap), w: lotW, h: lotH };
-            const roll = rng();
-            if (roll < 0.16) {
-              parks.push(lot);
-              for (let t = 0; t < 4; t += 1) {
-                trees.push({ x: lot.x + 15 + rng() * (lot.w - 30), y: lot.y + 15 + rng() * (lot.h - 30), size: 8 + rng() * 7 });
-              }
-              continue;
-            }
-            const insetX = 7 + rng() * 13;
-            const insetY = 7 + rng() * 13;
-            const w = Math.max(28, lot.w - insetX * 2);
-            const h = Math.max(28, lot.h - insetY * 2);
-            buildings.push({
-              x: lot.x + insetX, y: lot.y + insetY, w, h,
-              color: BUILDING_COLORS[Math.floor(rng() * BUILDING_COLORS.length)],
-              roof: rng() > 0.5 ? '#53616a' : '#46545b',
-              unit: rng() > 0.35,
-              lit: rng() > 0.45
-            });
-            if (rng() > 0.55) trees.push({ x: lot.x + 5, y: lot.y + lot.h - 7, size: 6 + rng() * 4 });
-          }
+    const detailRandom = core.seededRandom(4242);
+    const signColors = ['#69d9d0', '#ff5c8a', '#dff45b', '#8ecae6', '#ff6445'];
+    const buildings = mapData.buildings.map((building, index) => ({
+      ...building,
+      color: BUILDING_COLORS[Math.floor(detailRandom() * BUILDING_COLORS.length)],
+      roof: detailRandom() > 0.5 ? '#53616a' : '#46545b',
+      unit: building.w > 35 && building.h > 28 && detailRandom() > 0.35,
+      lit: detailRandom() > 0.45,
+      variant: Math.floor(detailRandom() * 4),
+      code: `B${String(index + 1).padStart(2, '0')}`
+    }));
+    const buildingGrid = new Map();
+    buildings.forEach((building) => {
+      const minX = Math.floor(building.x / BUILDING_GRID_SIZE);
+      const maxX = Math.floor((building.x + building.w) / BUILDING_GRID_SIZE);
+      const minY = Math.floor(building.y / BUILDING_GRID_SIZE);
+      const maxY = Math.floor((building.y + building.h) / BUILDING_GRID_SIZE);
+      for (let cellX = minX; cellX <= maxX; cellX += 1) {
+        for (let cellY = minY; cellY <= maxY; cellY += 1) {
+          const key = `${cellX}/${cellY}`;
+          if (!buildingGrid.has(key)) buildingGrid.set(key, []);
+          buildingGrid.get(key).push(building);
         }
       }
-    }
-    ROADS.vertical.forEach((x) => {
-      ROADS.horizontal.forEach((y) => {
-        lights.push({ x: x - ROADS.width / 2 - 13, y: y - ROADS.width / 2 - 13 });
-        lights.push({ x: x + ROADS.width / 2 + 13, y: y + ROADS.width / 2 + 13 });
-      });
     });
-    for (let x = 70; x < WORLD.width; x += 115) {
-      trees.push({ x, y: sixty(rng), size: 7 + rng() * 6 });
-      trees.push({ x, y: WORLD.height - sixty(rng), size: 7 + rng() * 6 });
-    }
-    const detailRandom = core.seededRandom(4242);
-    const neonSigns = [];
-    const signTexts = ['HOTEL', '24/7', 'RAMEN', 'NEON', 'MOTEL', 'ARCADE', 'TAXI', 'CLUB'];
-    const signColors = ['#69d9d0', '#ff5c8a', '#dff45b', '#8ecae6', '#ff6445'];
-    buildings.forEach((building, index) => {
-      building.variant = Math.floor(detailRandom() * 4);
-      building.code = `B${String(index + 1).padStart(2, '0')}`;
-      if (building.w > 72 && building.h > 55 && detailRandom() > 0.58) {
-        const text = signTexts[Math.floor(detailRandom() * signTexts.length)];
-        const sign = {
-          x: building.x + building.w / 2,
-          y: building.y + building.h - 12,
-          text,
-          color: signColors[Math.floor(detailRandom() * signColors.length)],
-          phase: detailRandom() * core.TAU,
-          width: text.length * 7 + 16
-        };
-        building.sign = sign;
-        neonSigns.push(sign);
+    const blocks = buildings.filter((building, index) => index % 2 === 0 && building.w > 45 && building.h > 35).map((building) => ({
+      x: building.x - 3, y: building.y - 3, w: building.w + 6, h: building.h + 6
+    }));
+    const parks = mapData.parks.map((park, index) => ({ ...park, variant: index % 3 }));
+    const lights = [];
+    for (const road of ROADS.segments) {
+      if (!['trunk', 'primary', 'secondary', 'tertiary'].includes(road.highway) || road.length < 180) continue;
+      const count = core.clamp(Math.floor(road.length / 300), 1, 3);
+      for (let index = 1; index <= count; index += 1) {
+        const point = core.pointAlongRoad(road, road.length * index / (count + 1));
+        const side = index % 2 === 0 ? 1 : -1;
+        const offset = road.width / 2 + 8;
+        lights.push({
+          x: point.x - Math.sin(point.angle) * offset * side,
+          y: point.y + Math.cos(point.angle) * offset * side
+        });
       }
+      if (lights.length >= 420) break;
+    }
+    const neonSigns = [];
+    buildings.forEach((building) => {
+      if (neonSigns.length >= 60 || !building.name || building.w < 20 || building.h < 16 || detailRandom() < 0.82) return;
+      const text = building.name.toUpperCase().slice(0, 20);
+      const sign = {
+        x: building.x + building.w / 2,
+        y: building.y + building.h - 8,
+        text,
+        color: signColors[Math.floor(detailRandom() * signColors.length)],
+        phase: detailRandom() * core.TAU,
+        width: core.clamp(text.length * 6 + 12, 42, 132)
+      };
+      building.sign = sign;
+      neonSigns.push(sign);
     });
-    parks.forEach((park) => { park.variant = Math.floor(detailRandom() * 3); });
-    return { buildings, blocks, parks, trees, lights, neonSigns };
+    return {
+      buildings,
+      buildingGrid,
+      blocks,
+      parks,
+      water: mapData.water,
+      waterways: mapData.waterways,
+      railways: mapData.railways,
+      trees: mapData.trees,
+      lights,
+      neonSigns
+    };
   }
 
-  function sixty(rng) {
-    return 30 + rng() * 60;
+  function nearbyBuildings(x, y, radius = 0) {
+    const minX = Math.floor((x - radius) / BUILDING_GRID_SIZE);
+    const maxX = Math.floor((x + radius) / BUILDING_GRID_SIZE);
+    const minY = Math.floor((y - radius) / BUILDING_GRID_SIZE);
+    const maxY = Math.floor((y + radius) / BUILDING_GRID_SIZE);
+    const found = new Set();
+    for (let cellX = minX; cellX <= maxX; cellX += 1) {
+      for (let cellY = minY; cellY <= maxY; cellY += 1) {
+        const cell = city.buildingGrid.get(`${cellX}/${cellY}`);
+        if (cell) cell.forEach((building) => found.add(building));
+      }
+    }
+    return found;
+  }
+
+  function syncRoadActor(actor, lateralOffset = 0) {
+    const point = core.pointAlongRoad(actor.road, actor.offset);
+    actor.x = point.x - Math.sin(point.angle) * lateralOffset;
+    actor.y = point.y + Math.cos(point.angle) * lateralOffset;
+    actor.angle = core.normalizeAngle(point.angle + (actor.direction < 0 ? Math.PI : 0));
+  }
+
+  function advanceRoadActor(actor, amount, lateralOffset = 0) {
+    const next = core.advanceRoadOffset(actor.road, actor.offset, actor.direction, amount);
+    actor.offset = next.offset;
+    actor.direction = next.direction;
+    syncRoadActor(actor, lateralOffset);
   }
 
   function createTraffic() {
     const rng = core.seededRandom(77);
+    const routes = ROADS.segments.filter((road) => road.length >= 220 && road.highway !== 'living_street');
     const vehicles = [];
     for (let i = 0; i < 16; i += 1) {
-      const vertical = i % 2 === 0;
-      const direction = rng() > 0.5 ? 1 : -1;
-      const road = vertical ? ROADS.vertical[i % ROADS.vertical.length] : ROADS.horizontal[i % ROADS.horizontal.length];
-      const position = 100 + rng() * (vertical ? WORLD.height - 200 : WORLD.width - 200);
-      vehicles.push({
-        x: vertical ? road + direction * 25 : position,
-        y: vertical ? position : road + direction * 25,
-        axis: vertical ? 'v' : 'h', road, direction,
+      const road = routes[(i * 7) % routes.length];
+      const vehicle = {
+        road,
+        offset: rng() * road.length,
+        direction: rng() > 0.5 ? 1 : -1,
         speed: 42 + rng() * 48,
-        angle: vertical ? (direction > 0 ? Math.PI / 2 : -Math.PI / 2) : (direction > 0 ? 0 : Math.PI),
         color: CAR_COLORS[i % CAR_COLORS.length], radius: 15, police: false
-      });
+      };
+      syncRoadActor(vehicle);
+      vehicles.push(vehicle);
     }
     return vehicles;
   }
 
   function createPedestrians() {
     const rng = core.seededRandom(1997 + 11);
+    const routes = ROADS.segments.filter((road) => road.length >= 140);
     const people = [];
     for (let i = 0; i < 28; i += 1) {
-      const vertical = i % 3 === 0;
-      const direction = rng() > 0.5 ? 1 : -1;
-      const road = vertical ? ROADS.vertical[i % ROADS.vertical.length] : ROADS.horizontal[i % ROADS.horizontal.length];
-      const side = rng() > 0.5 ? 1 : -1;
-      const offset = ROADS.width / 2 + 14;
-      const position = 80 + rng() * (vertical ? WORLD.height - 160 : WORLD.width - 160);
-      people.push({
-        x: vertical ? road + side * offset : position,
-        y: vertical ? position : road + side * offset,
-        axis: vertical ? 'v' : 'h', road, side, direction,
-        angle: vertical ? (direction > 0 ? Math.PI / 2 : -Math.PI / 2) : (direction > 0 ? 0 : Math.PI),
+      const road = routes[(i * 11) % routes.length];
+      const person = {
+        road,
+        offset: rng() * road.length,
+        side: rng() > 0.5 ? 1 : -1,
+        direction: rng() > 0.5 ? 1 : -1,
         speed: 12 + rng() * 15, phase: rng() * core.TAU,
         color: ['#e8d7b5', '#e76f51', '#69d9d0', '#c4b5fd'][i % 4],
         skin: ['#e7c39e', '#c98e68', '#8d5f45', '#f0d2b4'][i % 4],
@@ -251,7 +276,9 @@
         pants: ['#26343a', '#3d4654', '#514638', '#1d2b33'][i % 4],
         accessory: i % 5 === 0 ? 'bag' : (i % 4 === 0 ? 'hat' : null),
         active: true
-      });
+      };
+      syncRoadActor(person, person.side * (road.width / 2 + 7));
+      people.push(person);
     }
     return people;
   }
@@ -294,7 +321,7 @@
     ui.endScreen.hidden = true;
     initAudio();
     playBlip(440, 0.08);
-    showToast('SCHICHT BEGINNT // ERSTER JOB IST MARKIERT');
+    showToast('NORDHAUSEN // SCHICHT BEGINNT // ERSTER JOB IST MARKIERT');
     canvas.focus({ preventScroll: true });
     updateHUD();
   }
@@ -399,7 +426,7 @@
 
   function exitPositionBlocked(position) {
     if (position.x < 25 || position.x > WORLD.width - 25 || position.y < 25 || position.y > WORLD.height - 25) return true;
-    return city.buildings.some((building) => core.circleIntersectsRect(position.x, position.y, player.radius + 1, building));
+    return [...nearbyBuildings(position.x, position.y, player.radius + 1)].some((building) => core.circleIntersectsRect(position.x, position.y, player.radius + 1, building));
   }
 
   function enterCar() {
@@ -480,8 +507,9 @@
 
   function resolveBuildingCollisions(vehicle) {
     let hit = false;
+    const buildings = nearbyBuildings(vehicle.x, vehicle.y, vehicle.radius * 2);
     for (let pass = 0; pass < 2; pass += 1) {
-      for (const building of city.buildings) {
+      for (const building of buildings) {
         const resolution = core.resolveCircleRect(vehicle.x, vehicle.y, vehicle.radius, building);
         if (resolution) {
           vehicle.x = resolution.x;
@@ -576,56 +604,45 @@
 
   function updateTraffic(dt) {
     for (const vehicle of traffic) {
-      if (vehicle.axis === 'v') {
-        vehicle.y += vehicle.direction * vehicle.speed * dt;
-        if (vehicle.y > WORLD.height - 55) vehicle.y = 55;
-        if (vehicle.y < 55) vehicle.y = WORLD.height - 55;
-        vehicle.x = vehicle.road + vehicle.direction * 25;
-        vehicle.angle = vehicle.direction > 0 ? Math.PI / 2 : -Math.PI / 2;
-      } else {
-        vehicle.x += vehicle.direction * vehicle.speed * dt;
-        if (vehicle.x > WORLD.width - 55) vehicle.x = 55;
-        if (vehicle.x < 55) vehicle.x = WORLD.width - 55;
-        vehicle.y = vehicle.road + vehicle.direction * 25;
-        vehicle.angle = vehicle.direction > 0 ? 0 : Math.PI;
-      }
+      advanceRoadActor(vehicle, vehicle.speed * dt);
     }
   }
 
   function updatePedestrians(dt) {
     for (const person of pedestrians) {
+      const lateralOffset = person.side * (person.road.width / 2 + 7);
       if (!person.active) {
         person.respawn -= dt;
         if (person.respawn <= 0) {
           person.active = true;
-          person.x = person.axis === 'v' ? person.road + person.side * (ROADS.width / 2 + 14) : 60 + random() * (WORLD.width - 120);
-          person.y = person.axis === 'v' ? 60 + random() * (WORLD.height - 120) : person.road + person.side * (ROADS.width / 2 + 14);
+          person.offset = random() * person.road.length;
+          person.direction = random() > 0.5 ? 1 : -1;
+          syncRoadActor(person, lateralOffset);
         }
         continue;
       }
       person.phase += dt * 5;
-      person.angle = person.axis === 'v'
-        ? (person.direction > 0 ? Math.PI / 2 : -Math.PI / 2)
-        : (person.direction > 0 ? 0 : Math.PI);
-      if (person.axis === 'v') {
-        person.y += person.direction * person.speed * dt;
-        if (person.y > WORLD.height - 45 || person.y < 45) person.direction *= -1;
-      } else {
-        person.x += person.direction * person.speed * dt;
-        if (person.x > WORLD.width - 45 || person.x < 45) person.direction *= -1;
-      }
+      advanceRoadActor(person, person.speed * dt, lateralOffset);
     }
   }
 
   function spawnPolice() {
     const actor = activeActor();
+    const majorRoads = ROADS.segments.filter((road) => ['trunk', 'primary', 'secondary', 'tertiary'].includes(road.highway) && road.length > 250);
+    const routes = majorRoads.length > 0 ? majorRoads : ROADS.segments;
     const points = [];
-    ROADS.vertical.forEach((x) => ROADS.horizontal.forEach((y) => {
-      const distance = core.distance(x, y, actor.x, actor.y);
-      if (distance >= 340 && distance <= 820) points.push({ x, y, distance });
-    }));
+    routes.forEach((road) => {
+      [0.2, 0.5, 0.8].forEach((fraction) => {
+        const point = core.pointAlongRoad(road, road.length * fraction);
+        const distance = core.distance(point.x, point.y, actor.x, actor.y);
+        if (distance >= 300 && distance <= 850) points.push({ x: point.x, y: point.y, distance });
+      });
+    });
     points.sort((a, b) => a.distance - b.distance);
-    const fallback = ROADS.vertical.map((x) => ({ x, y: actor.y }));
+    const fallback = routes.map((road) => {
+      const point = core.pointAlongRoad(road, road.length / 2);
+      return { x: point.x, y: point.y, distance: core.distance(point.x, point.y, actor.x, actor.y) };
+    }).sort((a, b) => a.distance - b.distance);
     const candidates = points.length > 0 ? points : fallback;
     const point = candidates[Math.floor(random() * Math.min(4, candidates.length))];
     const angle = Math.atan2(actor.y - point.y, actor.x - point.x);
@@ -672,7 +689,7 @@
       const lookAhead = 32 + officer.speed * 0.2;
       const aheadX = officer.x + Math.cos(officer.angle) * lookAhead;
       const aheadY = officer.y + Math.sin(officer.angle) * lookAhead;
-      for (const building of city.buildings) {
+      for (const building of nearbyBuildings(aheadX, aheadY, officer.radius + 9)) {
         if (!core.circleIntersectsRect(aheadX, aheadY, officer.radius + 9, building)) continue;
         const nearestX = core.clamp(aheadX, building.x, building.x + building.w);
         const nearestY = core.clamp(aheadY, building.y, building.y + building.h);
@@ -874,6 +891,9 @@
     paintGround(layer);
     city.blocks.forEach((block) => drawSidewalk(block, layer));
     city.parks.forEach((park) => drawPark(park, layer));
+    drawWaterAreas(layer);
+    drawWaterways(layer);
+    drawRailways(layer);
     drawRoads(layer);
     city.buildings.forEach((building) => drawBuilding(building, layer));
     city.trees.forEach((tree) => drawTree(tree, layer));
@@ -927,7 +947,8 @@
     gradient.addColorStop(0, '#285740');
     gradient.addColorStop(1, '#173d31');
     context.fillStyle = gradient;
-    context.fillRect(park.x, park.y, park.w, park.h);
+    tracePolygon(context, park.points);
+    context.fill();
     context.strokeStyle = '#789077';
     context.lineWidth = 9;
     context.lineCap = 'round';
@@ -972,91 +993,122 @@
     ctx.drawImage(cityLayer, sourceX, sourceY, width, height, sourceX - left, sourceY - top, width, height);
   }
 
-  function drawRoads(context) {
-    const half = ROADS.width / 2;
-    const rng = core.seededRandom(911);
-    ROADS.vertical.forEach((x) => {
-      context.fillStyle = '#65706d';
-      context.fillRect(x - half - 11, 0, ROADS.width + 22, WORLD.height);
-      const gradient = context.createLinearGradient(x - half, 0, x + half, 0);
-      gradient.addColorStop(0, '#1b2530');
-      gradient.addColorStop(0.48, '#303b46');
-      gradient.addColorStop(1, '#1b2530');
-      context.fillStyle = gradient;
-      context.fillRect(x - half, 0, ROADS.width, WORLD.height);
-      context.fillStyle = '#89918a';
-      context.fillRect(x - half, 0, 2, WORLD.height);
-      context.fillRect(x + half - 2, 0, 2, WORLD.height);
+  function traceLine(context, points) {
+    context.beginPath();
+    context.moveTo(points[0][0], points[0][1]);
+    for (let index = 1; index < points.length; index += 1) context.lineTo(points[index][0], points[index][1]);
+  }
+
+  function tracePolygon(context, points) {
+    traceLine(context, points);
+    context.closePath();
+  }
+
+  function drawWaterAreas(context) {
+    city.water.forEach((area) => {
+      tracePolygon(context, area.points);
+      context.fillStyle = '#174653';
+      context.fill();
+      context.strokeStyle = '#3d7480';
+      context.lineWidth = 2;
+      context.stroke();
     });
-    ROADS.horizontal.forEach((y) => {
-      context.fillStyle = '#65706d';
-      context.fillRect(0, y - half - 11, WORLD.width, ROADS.width + 22);
-      const gradient = context.createLinearGradient(0, y - half, 0, y + half);
-      gradient.addColorStop(0, '#1b2530');
-      gradient.addColorStop(0.48, '#303b46');
-      gradient.addColorStop(1, '#1b2530');
-      context.fillStyle = gradient;
-      context.fillRect(0, y - half, WORLD.width, ROADS.width);
-      context.fillStyle = '#89918a';
-      context.fillRect(0, y - half, WORLD.width, 2);
-      context.fillRect(0, y + half - 2, WORLD.width, 2);
-    });
-    for (let i = 0; i < 1700; i += 1) {
-      const vertical = rng() > 0.5;
-      const road = vertical ? ROADS.vertical[Math.floor(rng() * ROADS.vertical.length)] : ROADS.horizontal[Math.floor(rng() * ROADS.horizontal.length)];
-      const x = vertical ? road + (rng() - 0.5) * (ROADS.width - 12) : rng() * WORLD.width;
-      const y = vertical ? rng() * WORLD.height : road + (rng() - 0.5) * (ROADS.width - 12);
-      context.fillStyle = rng() > 0.5 ? '#ffffff0b' : '#00000018';
-      context.fillRect(x, y, 1 + rng() * 5, 1 + rng() * 2);
-    }
+  }
+
+  function drawWaterways(context) {
     context.save();
-    context.strokeStyle = '#d8c86c';
-    context.lineWidth = 2;
-    context.setLineDash([28, 22]);
-    ROADS.vertical.forEach((x) => {
-      context.beginPath(); context.moveTo(x, 0); context.lineTo(x, WORLD.height); context.stroke();
-    });
-    ROADS.horizontal.forEach((y) => {
-      context.beginPath(); context.moveTo(0, y); context.lineTo(WORLD.width, y); context.stroke();
-    });
-    context.setLineDash([]);
-    context.strokeStyle = '#c4d0cd35';
-    context.lineWidth = 2;
-    ROADS.vertical.forEach((x) => {
-      context.beginPath(); context.moveTo(x - half + 12, 0); context.lineTo(x - half + 12, WORLD.height); context.stroke();
-      context.beginPath(); context.moveTo(x + half - 12, 0); context.lineTo(x + half - 12, WORLD.height); context.stroke();
-    });
-    ROADS.horizontal.forEach((y) => {
-      context.beginPath(); context.moveTo(0, y - half + 12); context.lineTo(WORLD.width, y - half + 12); context.stroke();
-      context.beginPath(); context.moveTo(0, y + half - 12); context.lineTo(WORLD.width, y + half - 12); context.stroke();
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    city.waterways.forEach((waterway) => {
+      traceLine(context, waterway.points);
+      context.strokeStyle = '#153b49';
+      context.lineWidth = waterway.width + 4;
+      context.stroke();
+      traceLine(context, waterway.points);
+      context.strokeStyle = '#2d6572';
+      context.lineWidth = waterway.width;
+      context.stroke();
     });
     context.restore();
-    ROADS.vertical.forEach((x) => {
-      ROADS.horizontal.forEach((y) => {
-        context.fillStyle = '#d5ded8';
-        for (let stripe = -2; stripe <= 2; stripe += 1) {
-          context.fillRect(x + stripe * 17 - 6, y - half - 20, 10, 14);
-          context.fillRect(x + stripe * 17 - 6, y + half + 6, 10, 14);
-          context.fillRect(x - half - 20, y + stripe * 17 - 6, 14, 10);
-          context.fillRect(x + half + 6, y + stripe * 17 - 6, 14, 10);
-        }
-        context.fillStyle = '#111b22';
-        context.beginPath(); context.arc(x + 29, y - 27, 8, 0, core.TAU); context.fill();
-        context.strokeStyle = '#56636a';
-        context.lineWidth = 2;
-        context.stroke();
-        context.beginPath(); context.arc(x + 29, y - 27, 4, 0, core.TAU); context.stroke();
-        context.fillStyle = '#17232a';
-        context.fillRect(x - half + 3, y + 31, 5, 14);
-        context.fillRect(x + half - 8, y - 45, 5, 14);
-      });
+  }
+
+  function drawRailways(context) {
+    context.save();
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    city.railways.forEach((railway) => {
+      traceLine(context, railway.points);
+      context.strokeStyle = '#111a20';
+      context.lineWidth = 8;
+      context.stroke();
+      traceLine(context, railway.points);
+      context.strokeStyle = '#77817e';
+      context.lineWidth = 5;
+      context.stroke();
+      traceLine(context, railway.points);
+      context.strokeStyle = '#202a30';
+      context.lineWidth = 2;
+      context.stroke();
     });
-    ROADS.vertical.forEach((x) => {
-      for (let y = 330; y < WORLD.height; y += 440) drawRoadArrow(context, x + 28, y, Math.PI / 2);
+    context.restore();
+  }
+
+  function drawRoads(context) {
+    const rank = { living_street: 0, residential: 0, unclassified: 1, tertiary: 2, secondary: 3, primary: 4, trunk: 5 };
+    const roads = [...ROADS.segments].sort((a, b) => rank[a.highway] - rank[b.highway]);
+    context.save();
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    roads.forEach((road) => {
+      traceLine(context, road.points);
+      context.strokeStyle = '#596563';
+      context.lineWidth = road.width + 12;
+      context.stroke();
     });
-    ROADS.horizontal.forEach((y) => {
-      for (let x = 350; x < WORLD.width; x += 520) drawRoadArrow(context, x, y + 28, 0);
+    roads.forEach((road) => {
+      traceLine(context, road.points);
+      context.strokeStyle = '#111c25';
+      context.lineWidth = road.width + 4;
+      context.stroke();
     });
+    roads.forEach((road) => {
+      traceLine(context, road.points);
+      context.strokeStyle = rank[road.highway] >= 3 ? '#303c47' : '#29353f';
+      context.lineWidth = road.width;
+      context.stroke();
+    });
+    context.strokeStyle = '#d8c86c88';
+    context.lineWidth = 1.5;
+    context.setLineDash([18, 16]);
+    roads.filter((road) => rank[road.highway] >= 2).forEach((road) => {
+      traceLine(context, road.points);
+      context.stroke();
+    });
+    context.setLineDash([]);
+    roads.forEach((road, index) => {
+      if (rank[road.highway] < 3 || road.length < 300 || index % 2 === 0) return;
+      const point = core.pointAlongRoad(road, road.length / 2);
+      const offset = road.width * 0.22;
+      drawRoadArrow(context, point.x - Math.sin(point.angle) * offset, point.y + Math.cos(point.angle) * offset, point.angle);
+    });
+    context.font = '700 9px Courier New';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillStyle = '#d0d8d099';
+    let labels = 0;
+    roads.forEach((road) => {
+      if (labels >= 90 || !road.name || rank[road.highway] < 2 || road.length < 180) return;
+      const point = core.pointAlongRoad(road, road.length / 2);
+      let angle = point.angle;
+      if (angle > Math.PI / 2 || angle <= -Math.PI / 2) angle = core.normalizeAngle(angle + Math.PI);
+      context.save();
+      context.translate(point.x, point.y);
+      context.rotate(angle);
+      context.fillText(road.name, 0, 0, 150);
+      context.restore();
+      labels += 1;
+    });
+    context.restore();
   }
 
   function drawRoadArrow(context, x, y, angle) {
@@ -1084,6 +1136,23 @@
     const y = building.y;
     const w = building.w;
     const h = building.h;
+    if (w < 28 || h < 22) {
+      context.save();
+      context.translate(2, 3);
+      tracePolygon(context, building.points);
+      context.fillStyle = '#081014';
+      context.fill();
+      context.restore();
+      context.save();
+      tracePolygon(context, building.points);
+      context.fillStyle = building.color;
+      context.fill();
+      context.strokeStyle = 'rgba(211, 228, 222, 0.34)';
+      context.lineWidth = 0.7;
+      context.stroke();
+      context.restore();
+      return;
+    }
     context.save();
     context.shadowColor = 'rgba(1, 6, 9, 0.68)';
     context.shadowBlur = 17;
@@ -1387,7 +1456,7 @@
       context.font = '700 9px Courier New';
       context.textAlign = 'center';
       context.textBaseline = 'middle';
-      context.fillText(sign.text, 0, 1);
+      context.fillText(sign.text, 0, 1, sign.width - 8);
       context.restore();
     });
   }
@@ -1417,16 +1486,14 @@
   function drawDistrictLabels(context) {
     context.save();
     context.textAlign = 'center';
-    context.font = '900 25px Courier New';
-    context.fillStyle = '#a7b89b20';
-    context.fillText('H A R B O R', 420, 930);
-    context.fillText('D O W N T O W N', 1380, 870);
-    context.fillText('N E O N   D I S T R I C T', 1960, 930);
-    context.font = '12px Courier New';
-    context.fillStyle = '#c1d0bd35';
-    context.fillText('SECTOR 01', 420, 952);
-    context.fillText('SECTOR 02', 1380, 892);
-    context.fillText('SECTOR 03', 1960, 952);
+    mapData.districts.forEach((district, index) => {
+      context.font = '900 18px Courier New';
+      context.fillStyle = '#a7b89b28';
+      context.fillText(district.name, district.x, district.y);
+      context.font = '10px Courier New';
+      context.fillStyle = '#c1d0bd35';
+      context.fillText(`NORDHAUSEN // 0${index + 1}`, district.x, district.y + 18);
+    });
     context.restore();
   }
 
@@ -2044,6 +2111,44 @@
     drawMinimap();
   }
 
+  function buildMinimapLayer() {
+    const w = minimap.width;
+    const h = minimap.height;
+    const scale = Math.min((w - 24) / WORLD.width, (h - 24) / WORLD.height);
+    const ox = (w - WORLD.width * scale) / 2;
+    const oy = (h - WORLD.height * scale) / 2;
+    minimapLayer = document.createElement('canvas');
+    minimapLayer.width = w;
+    minimapLayer.height = h;
+    const context = minimapLayer.getContext('2d');
+    context.fillStyle = '#0b171d';
+    context.fillRect(0, 0, w, h);
+    context.fillStyle = '#1d3029';
+    context.fillRect(ox, oy, WORLD.width * scale, WORLD.height * scale);
+    context.save();
+    context.translate(ox, oy);
+    context.scale(scale, scale);
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+    city.water.forEach((area) => {
+      tracePolygon(context, area.points);
+      context.fillStyle = '#24505c';
+      context.fill();
+    });
+    context.strokeStyle = '#3c4b4d';
+    ROADS.segments.forEach((road) => {
+      traceLine(context, road.points);
+      context.lineWidth = Math.max(8, road.width);
+      context.stroke();
+    });
+    context.restore();
+    context.fillStyle = '#53615d';
+    city.buildings.forEach((building) => context.fillRect(ox + building.x * scale, oy + building.y * scale, Math.max(0.5, building.w * scale), Math.max(0.5, building.h * scale)));
+    context.strokeStyle = '#54666a';
+    context.lineWidth = 2;
+    context.strokeRect(1, 1, w - 2, h - 2);
+  }
+
   function drawMinimap() {
     const w = minimap.width;
     const h = minimap.height;
@@ -2052,16 +2157,9 @@
     const oy = (h - WORLD.height * scale) / 2;
     const mapX = (x) => ox + x * scale;
     const mapY = (y) => oy + y * scale;
+    if (!minimapLayer) buildMinimapLayer();
     mctx.clearRect(0, 0, w, h);
-    mctx.fillStyle = '#0b171d';
-    mctx.fillRect(0, 0, w, h);
-    mctx.fillStyle = '#1d3029';
-    mctx.fillRect(ox, oy, WORLD.width * scale, WORLD.height * scale);
-    mctx.fillStyle = '#3c4b4d';
-    ROADS.vertical.forEach((x) => mctx.fillRect(mapX(x - ROADS.width / 2), oy, ROADS.width * scale, WORLD.height * scale));
-    ROADS.horizontal.forEach((y) => mctx.fillRect(ox, mapY(y - ROADS.width / 2), WORLD.width * scale, ROADS.width * scale));
-    mctx.fillStyle = '#53615d';
-    city.buildings.forEach((building) => mctx.fillRect(mapX(building.x), mapY(building.y), Math.max(1, building.w * scale), Math.max(1, building.h * scale)));
+    mctx.drawImage(minimapLayer, 0, 0);
     if (state !== 'menu' && state !== 'won' && state !== 'gameover') {
       const target = currentTarget();
       mctx.strokeStyle = '#ff6445';
@@ -2156,11 +2254,16 @@
 
   function getDistrict() {
     const actor = activeActor();
-    if (actor.y < 500 && actor.x > 1500) return 'CLOUD NINE';
-    if (actor.y > 1250 && actor.x < 800) return 'SOUTH DOCKS';
-    if (actor.x > 1500) return 'NEON DISTRICT';
-    if (actor.x < 800) return 'HARBOR';
-    return 'DOWNTOWN';
+    let nearest = mapData.districts[0];
+    let nearestDistance = Infinity;
+    mapData.districts.forEach((district) => {
+      const distance = core.distance(actor.x, actor.y, district.x, district.y);
+      if (distance < nearestDistance) {
+        nearest = district;
+        nearestDistance = distance;
+      }
+    });
+    return nearest.name;
   }
 
   function getClock() {

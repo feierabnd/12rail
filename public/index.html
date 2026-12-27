@@ -8,19 +8,20 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="City Heat">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="description" content="City Heat – ein Top-Down-2D-Straßenspiel im GTA-2-Stil mit Fahrmissionen, Verkehr und Polizei.">
+  <meta name="description" content="City Heat Nordhausen – ein Top-Down-2D-Straßenspiel mit echten OpenStreetMap-Straßen, Fahrmissionen, Verkehr und Polizei.">
   <link rel="manifest" href="./manifest.json">
   <link rel="stylesheet" href="./style.css">
+  <script src="./nordhausen-map.js" defer></script>
   <script src="./game-core.js" defer></script>
   <script src="./game.js" defer></script>
-  <title>CITY HEAT — Top-Down Street Arcade</title>
+  <title>CITY HEAT — Nordhausen Street Arcade</title>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <a class="brand" href="./" aria-label="City Heat Startseite">
         <span class="brand-mark">CH</span>
-        <span class="brand-copy"><strong>CITY HEAT</strong><small>STREET ARCADE / 1997</small></span>
+        <span class="brand-copy"><strong>CITY HEAT</strong><small>NORDHAUSEN / 1997</small></span>
       </a>
       <div class="system-status"><span class="status-light"></span><span>STADTNETZ</span><strong>ONLINE</strong></div>
       <div class="topbar-actions">
@@ -32,10 +33,10 @@
     <main class="game-layout">
       <section class="game-column" aria-label="Spielbereich">
         <div class="game-frame" id="gameFrame">
-          <canvas id="gameCanvas" tabindex="0" aria-label="City Heat Spielfläche. Steuere Auto oder Figur mit WASD oder den Pfeiltasten. E steigt ein oder aus und interagiert."></canvas>
+          <canvas id="gameCanvas" tabindex="0" aria-label="City Heat Nordhausen. Steuere Auto oder Figur mit WASD oder den Pfeiltasten. E steigt ein oder aus und interagiert."></canvas>
           <div class="scanlines" aria-hidden="true"></div>
           <div class="hud hud-top">
-            <div class="hud-block district-block"><span class="hud-label">AKTUELLER BEZIRK</span><strong id="districtName">DOWNTOWN</strong></div>
+            <div class="hud-block district-block"><span class="hud-label">AKTUELLER BEZIRK</span><strong id="districtName">BAHNHOFVIERTEL</strong></div>
             <div class="hud-block wanted-block"><span class="hud-label">FAHNDUNG</span><div class="wanted-stars" id="wantedStars" aria-label="Fahndungslevel 0"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div></div>
             <div class="hud-block clock-block"><strong id="clockValue">22:47</strong><span class="hud-label">NACHTSCHICHT</span></div>
           </div>
@@ -51,14 +52,14 @@
             <div class="start-card">
               <span class="eyebrow"><span class="eyebrow-line"></span> EIN TOP-DOWN 2D STREET ARCADE</span>
               <h1>CITY<br><em>HEAT</em><span class="title-dot">.</span></h1>
-              <p class="start-lead">Die Nacht ist jung. Die Stadt ist dein.<br>Liefer Pakete, umfahr den Verkehr und lass dich nicht schnappen.</p>
+              <p class="start-lead">Nordhausen bei Nacht. Die echte Stadt ist dein.<br>Liefer Pakete, umfahr den Verkehr und lass dich nicht schnappen.</p>
               <button class="primary-button" id="startButton" type="button"><span>SPIEL STARTEN</span><b>→</b></button>
               <div class="start-meta"><span><i></i> KEIN DOWNLOAD</span><span>1 SPIELER</span><span>∞ ADRENALIN</span></div>
             </div>
             <div class="start-briefing">
               <div class="briefing-number">01<span>/</span>DEINE SCHICHT</div>
               <h2>HEUTE NACHT<br>WIRD GELIEFERT.</h2>
-              <p>Drei Jobs. Eine Stadt.<br>Dein Wagen ist der Schlüssel.</p>
+              <p>Drei Jobs. Eine echte Stadt.<br>Von der Bahnhofstraße bis ins Klinikum.</p>
               <div class="briefing-controls"><div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>FAHREN / GEHEN</span></div><div><kbd>E</kbd><span>EIN/AUS + AKTION</span></div><div><kbd>SPACE</kbd><span>HANDBREMSE</span></div></div>
             </div>
           </div>
@@ -82,10 +83,10 @@
         <section class="panel mission-panel">
           <div class="panel-heading"><span>01 / AKTUELLER JOB</span><span id="missionNumber">JOB 01—03</span></div>
           <div class="mission-title-row"><div class="mission-icon" id="missionIcon">↗</div><div><span class="panel-kicker" id="missionKicker">LIEFERUNG / PRIORITÄT</span><h2 id="missionTitle">NACHTSCHICHT</h2></div></div>
-          <p class="mission-description" id="missionDescription">Hol das Paket am Hafenlager und bring es sicher zum Neon Motel.</p>
-          <div class="route-list"><div class="route-item"><span class="route-marker pickup-marker">A</span><div><small id="routeFromLabel">ABHOLUNG</small><strong id="routeFrom">HAFENLAGER</strong></div><span class="route-state" id="routeFromState">OFFEN</span></div><div class="route-connector"></div><div class="route-item"><span class="route-marker dropoff-marker">B</span><div><small>ZIEL</small><strong id="routeTo">NEON MOTEL</strong></div><span class="route-state" id="routeToState">GESPERRT</span></div></div>
+          <p class="mission-description" id="missionDescription">Hol das Paket am Bahnhof Nordhausen und bring es sicher zum Theater.</p>
+          <div class="route-list"><div class="route-item"><span class="route-marker pickup-marker">A</span><div><small id="routeFromLabel">ABHOLUNG</small><strong id="routeFrom">BAHNHOF NORDHAUSEN</strong></div><span class="route-state" id="routeFromState">OFFEN</span></div><div class="route-connector"></div><div class="route-item"><span class="route-marker dropoff-marker">B</span><div><small>ZIEL</small><strong id="routeTo">THEATER NORDHAUSEN</strong></div><span class="route-state" id="routeToState">GESPERRT</span></div></div>
           <div class="mission-progress-track"><div id="missionProgress"></div></div>
-          <div class="mission-footer"><div><span class="panel-kicker">BELOHNNUNG</span><strong class="reward-value" id="missionReward">$ 500</strong></div><div class="timer-block"><span class="panel-kicker">ZEITLIMIT</span><strong id="missionTimer">01:30</strong></div></div>
+          <div class="mission-footer"><div><span class="panel-kicker">BELOHNNUNG</span><strong class="reward-value" id="missionReward">$ 500</strong></div><div class="timer-block"><span class="panel-kicker">ZEITLIMIT</span><strong id="missionTimer">02:00</strong></div></div>
         </section>
 
         <section class="panel stats-panel">
@@ -95,15 +96,15 @@
         </section>
 
         <section class="panel map-panel">
-          <div class="panel-heading"><span>03 / STADT ÜBERSICHT</span><span class="map-live"><i></i> LIVE</span></div>
-          <div class="minimap-wrap"><canvas id="minimap" width="560" height="340" aria-label="Minimap der Stadt"></canvas><span class="map-coordinate" id="mapCoordinate">X 0180 / Y 0840</span></div>
+          <div class="panel-heading"><span>03 / NORDHAUSEN</span><span class="map-live"><i></i> LIVE</span></div>
+          <div class="minimap-wrap"><canvas id="minimap" width="560" height="340" aria-label="Minimap von Nordhausen mit OpenStreetMap-Daten"></canvas><span class="map-coordinate" id="mapCoordinate">X 1143 / Y 1526</span></div>
           <div class="map-legend"><span><i class="legend-player"></i> DU</span><span><i class="legend-job"></i> JOB</span><span><i class="legend-police"></i> POLIZEI</span></div>
         </section>
 
         <section class="panel tip-panel"><span class="tip-icon">!</span><div><strong>PROFI-TIPP</strong><p id="tipText">Halte die Handbremse im Drift gedrückt. Auf Gras verlierst du Geschwindigkeit.</p></div></section>
       </aside>
     </main>
-    <footer class="footer"><span>CITY HEAT <b>©</b> 1997—FOREVER</span><span>KEIN DOWNLOAD. NUR ADRENALIN.<span class="footer-arrow">↗</span></span></footer>
+    <footer class="footer"><span>CITY HEAT <b>©</b> 1997—FOREVER</span><a class="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">KARTE © OPENSTREETMAP-MITWIRKENDE / ODBL</a><span>KEIN DOWNLOAD. NUR ADRENALIN.<span class="footer-arrow">↗</span></span></footer>
   </div>
   <div class="rotate-notice">Dreh dein Gerät für die beste Fahrt.<br><small>City Heat funktioniert auch im Querformat.</small></div>
 </body>

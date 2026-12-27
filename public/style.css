@@ -164,8 +164,10 @@ kbd { display: inline-grid; place-items: center; min-width: 24px; min-height: 23
 .tip-icon { display: grid; place-items: center; flex: 0 0 auto; width: 21px; height: 21px; border: 1px solid var(--acid); border-radius: 50%; color: var(--acid); font: 12px/1 var(--mono); }
 .tip-panel strong { color: var(--acid); font: 8px/1 var(--mono); letter-spacing: 1px; }
 .tip-panel p { margin: 6px 0 0; color: #8e9e8d; font-size: 10px; line-height: 1.45; }
-.footer { display: flex; justify-content: space-between; gap: 15px; padding: 17px 0 22px; border-top: 1px solid var(--line); color: #536371; font: 8px/1 var(--mono); letter-spacing: 1.2px; }
+.footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 15px; padding: 17px 0 22px; border-top: 1px solid var(--line); color: #536371; font: 8px/1 var(--mono); letter-spacing: 1.2px; }
 .footer b { color: var(--acid); font-weight: 400; }
+.map-attribution { color: #7f8f99; text-decoration: none; }
+.map-attribution:hover { color: var(--cyan); }
 .footer-arrow { margin-left: 10px; color: var(--acid); font-size: 14px; }
 .mobile-controls { display: none; }
 .rotate-notice { display: none; }

@@ -16,6 +16,34 @@ test('isOnRoad recognizes vertical, horizontal and off-road positions', () => {
   assert.equal(core.isOnRoad(350, 350, roads), false);
 });
 
+test('isOnRoad supports projected OSM polylines and their individual widths', () => {
+  const projected = {
+    width: 30,
+    segments: [{
+      width: 20,
+      points: [[0, 0], [100, 0], [100, 100]],
+      bbox: [0, 0, 100, 100]
+    }]
+  };
+  assert.equal(core.isOnRoad(50, 5, projected), true);
+  assert.equal(core.isOnRoad(50, 11, projected), false);
+  assert.equal(core.isOnRoad(105, 50, projected), true);
+  assert.equal(core.isOnRoad(111, 50, projected), false);
+});
+
+test('road metrics locate points and reverse travel at polyline endpoints', () => {
+  const road = { points: [[0, 0], [100, 0], [100, 100]], ...core.measureRoad([[0, 0], [100, 0], [100, 100]]) };
+  assert.equal(road.length, 200);
+  assert.deepEqual(road.cumulative, [0, 100, 200]);
+  const middle = core.pointAlongRoad(road, 150);
+  assert.equal(middle.x, 100);
+  assert.equal(middle.y, 50);
+  assert.equal(middle.angle, Math.PI / 2);
+  assert.equal(middle.segmentIndex, 1);
+  assert.deepEqual(core.advanceRoadOffset(road, 190, 1, 20), { offset: 190, direction: -1 });
+  assert.deepEqual(core.advanceRoadOffset(road, 10, -1, 20), { offset: 10, direction: 1 });
+});
+
 test('circleIntersectsRect detects a collision near a building edge', () => {
   const building = { x: 100, y: 100, w: 100, h: 100 };
   assert.equal(core.circleIntersectsRect(95, 150, 10, building), true);
